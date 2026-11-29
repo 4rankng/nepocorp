@@ -13,7 +13,6 @@ import { ApiError } from '../errors';
 import {
   buildCustomerBookContext,
   visibleCustomerBooksByEntity,
-  type EnrichedLedgerRow,
 } from './ledger-visibility';
 import type { Tx } from './trip-shared';
 

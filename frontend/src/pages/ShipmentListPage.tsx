@@ -23,23 +23,14 @@ import { resolveEmptyIllustration } from '../lib/emptyIllustrations';
 import {
   canWriteShipments,
   cutoffDaysLeft,
+  cutoffUrgentCount,
   flowTypeLabel,
   isCutoffUrgent,
   routeText,
 } from '../features/shipments/shipmentDisplay';
 import './ShipmentListPage.css';
 
-/** The write-role gate, re-exported as the page module's contract surface. */
-export { canWriteShipments } from '../features/shipments/shipmentDisplay';
-
 const PAGE_SIZE = 25;
-
-/** Band chip count: lô whose cut-off falls inside the shared warn window.
- *  Computed over the rows actually shown — the list payload carries no
- *  profit/billing aggregates, so the band stays honest to what is on screen. */
-export function cutoffUrgentCount(rows: Shipment[]): number {
-  return rows.filter(r => isCutoffUrgent(r.cutoffDate)).length;
-}
 
 export default function ShipmentListPage() {
   const navigate = useNavigate();

@@ -8,8 +8,8 @@
  */
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eq, inArray } from 'drizzle-orm';
-import { Role, TripStatus, TxnType } from '@tingting/shared';
+import { inArray } from 'drizzle-orm';
+import { TripStatus, TxnType } from '@tingting/shared';
 import { db, client } from '../db';
 import * as s from '../db/schema';
 import { getStatementData } from '../services/statement.service';

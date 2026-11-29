@@ -767,8 +767,6 @@ const LOT_SHIPMENT_SELECT = {
   containerSeals: s.shipments.containerSeals,
 };
 
-type LotShipmentRow = Awaited<ReturnType<typeof loadLotShipment>>;
-
 async function loadLotShipment(shipmentId: number) {
   const [row] = await db.select(LOT_SHIPMENT_SELECT).from(s.shipments)
     .leftJoin(s.customers, eq(s.shipments.customerId, s.customers.id))

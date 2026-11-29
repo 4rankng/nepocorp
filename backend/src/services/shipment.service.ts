@@ -844,7 +844,7 @@ export async function getLotSupplierFeeSummary(): Promise<LotSupplierFeeSummary>
   }
 
   const entries: LotSupplierFeeEntry[] = [...byKey.entries()]
-    .map(([key, e]) => ({
+    .map(([_key, e]) => ({
       supplierId: e.supplierId,
       supplierName: e.supplierName ?? (e.supplierId == null ? null : `NCC #${e.supplierId}`),
       feeCount: e.feeCount,

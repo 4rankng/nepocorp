@@ -47,7 +47,10 @@ export default function SoaPage() {
     }
   };
 
-  useEffect(() => { void load(); /* initial load */ }, []);
+  // Initial load only — the Xem button re-runs `load` with the picked dates;
+  // refetching on every date change would re-run the whole-book SOA aggregate.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, []);
 
   const months = useMemo(() => data?.rows[0]?.months.map((cell) => cell.month) ?? [], [data]);
 

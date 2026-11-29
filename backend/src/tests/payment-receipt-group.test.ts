@@ -23,7 +23,6 @@
  */
 import assert from 'node:assert/strict';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { TxnType } from '@tingting/shared';
 import { client, db } from '../db';
 import * as s from '../db/schema';
 import { deletePaymentReceipt, recordPayment, updatePaymentReceipt } from '../services/financial.service';

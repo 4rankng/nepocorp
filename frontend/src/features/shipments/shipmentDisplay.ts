@@ -12,7 +12,7 @@ import {
   TripFlowType,
   TripStatus,
 } from '@tingting/shared';
-import type { Role, ShipmentProfitSummary } from '@tingting/shared';
+import type { Role, Shipment, ShipmentProfitSummary } from '@tingting/shared';
 
 /* ─── Permissions (UI mirror of policy.csv + requireRoles) ────────────────── */
 
@@ -114,6 +114,13 @@ export function cutoffDaysLeft(cutoffDate: string | null | undefined, today: Dat
 export function isCutoffUrgent(cutoffDate: string | null | undefined, today: Date = new Date()): boolean {
   const days = cutoffDaysLeft(cutoffDate, today);
   return days != null && days <= SHIPMENT_CUTOFF_WARN_DAYS;
+}
+
+/** Band chip count: lô whose cut-off falls inside the shared warn window.
+ *  Computed over the rows actually shown — the list payload carries no
+ *  profit/billing aggregates, so the band stays honest to what is on screen. */
+export function cutoffUrgentCount(rows: Shipment[]): number {
+  return rows.filter(r => isCutoffUrgent(r.cutoffDate)).length;
 }
 
 /* ─── Route / trips / documents ───────────────────────────────────────────── */

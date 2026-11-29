@@ -71,9 +71,6 @@ const nonNegNumeric = z.union([z.number(), z.string()]).transform((val, ctx) => 
 
 const fullNameField = z.string().max(255).or(z.literal('')).optional();
 
-/** Optional ISO date (YYYY-MM-DD) or null — used by NEPO-62 ETD/ETA fields. */
-const isoDateOrNull = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có định dạng YYYY-MM-DD').nullable().optional();
-
 /**
  * Plausible floor for a diesel pump price (₫/lít). Vietnamese diesel runs roughly
  * 25,000–35,000₫/L, so anything under 1,000₫ is a data-entry slip — in practice

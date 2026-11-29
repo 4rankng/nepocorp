@@ -12,8 +12,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Role } from '@tingting/shared';
 import pageCss from './ShipmentListPage.css?raw';
-import { canWriteShipments, cutoffUrgentCount } from './ShipmentListPage';
-import { cutoffDaysLeft, canCreateBillingDocuments, isCutoffUrgent } from '../features/shipments/shipmentDisplay';
+import {
+  canCreateBillingDocuments,
+  canWriteShipments,
+  cutoffDaysLeft,
+  cutoffUrgentCount,
+  isCutoffUrgent,
+} from '../features/shipments/shipmentDisplay';
 
 const PAGES_DIR = dirname(fileURLToPath(import.meta.url));
 
