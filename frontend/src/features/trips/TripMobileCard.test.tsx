@@ -5,6 +5,27 @@ import { describe, expect, it } from 'vitest';
 import { TripMobileCard } from './TripMobileCard';
 
 describe('TripMobileCard', () => {
+  it('shows no fuel consumption for external-truck trips (NEPO-80)', () => {
+    const trip = {
+      id: 15,
+      status: TripStatus.COMPLETED,
+      departureDate: '2026-11-05',
+      carrierType: 'EXTERNAL',
+      fuelLiters: '85',
+      legs: [{ sequence: 1, origin: 'Hải Phòng', destination: 'Bắc Ninh', km: 240, loadingType: 'HANG' }],
+    } as TripDetail;
+
+    render(
+      <MemoryRouter>
+        <TripMobileCard trip={trip} warnThreshold={37} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText(/L\/100km/)).toBeNull();
+    expect(screen.queryByText('Chờ khai báo')).toBeNull();
+    expect(screen.getByText('Tiêu hao')).toBeTruthy();
+  });
+
   it('shows the net road money received by the driver, not toll cost', () => {
     const trip = {
       id: 14,

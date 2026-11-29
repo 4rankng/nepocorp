@@ -146,7 +146,8 @@ export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopy
         </div>
         <div className="mm">
           <span className="lab">Tiêu hao</span>
-          {isCanceled ? (
+          {isCanceled || trip.carrierType === 'EXTERNAL' ? (
+            // KB Ch.2/Ch.3 — xe ngoài không có dầu: hiển thị trống như ô đã hủy.
             <span className="val empty">—</span>
           ) : cons ? (
             <span className={`val${cons.per100 > warnThreshold ? ' warn' : ''}`}>

@@ -398,6 +398,11 @@ export function buildTripColumns(
         const trip = row.original;
         const cons = calcConsumption(trip);
         const isCanceled = trip.status === TripStatus.CANCELED;
+        // KB Ch.2/Ch.3 — chuyến xe ngoài không có dầu (chỉ nhập cước thuê xe
+        // ngoài): cột tiêu hao để trống, không hiện số dầu lẫn ô nhập.
+        if (trip.carrierType === 'EXTERNAL') {
+          return <span className="km-empty">—</span>;
+        }
         if (quickEdit?.enabled) {
           const editable = isQuickEditable(trip);
           const draft = quickEdit.state.drafts[trip.id];

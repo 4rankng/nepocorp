@@ -3,6 +3,29 @@ import { describe, expect, it } from 'vitest';
 import { TripStatus, type TripDetail } from '@tingting/shared';
 import { buildTripColumns } from './tripColumns';
 
+describe('trip consumption column', () => {
+  it('shows no fuel for external-truck trips (NEPO-80)', () => {
+    const trip = {
+      id: 16,
+      status: TripStatus.COMPLETED,
+      carrierType: 'EXTERNAL',
+      fuelLiters: '85',
+      legs: [{ sequence: 1, origin: 'Hải Phòng', destination: 'Bắc Ninh', km: 240, loadingType: 'HANG' }],
+    } as TripDetail;
+    const column = buildTripColumns(37).find((item) => item.id === 'consumption');
+
+    if (!column || typeof column.cell !== 'function') {
+      throw new Error('Missing consumption cell renderer');
+    }
+
+    render(column.cell({ row: { original: trip } } as never));
+
+    expect(screen.queryByText(/L \/ /)).toBeNull();
+    expect(screen.queryByText('Chờ khai báo')).toBeNull();
+    expect(screen.getByText('—')).toBeTruthy();
+  });
+});
+
 describe('trip total-cost column', () => {
   it('shows only the road money received by the driver, excluding toll cost', () => {
     const trip = {
