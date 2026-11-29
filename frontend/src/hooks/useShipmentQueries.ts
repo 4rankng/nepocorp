@@ -45,6 +45,9 @@ function useInvalidateShipment() {
       qc.invalidateQueries({ queryKey: qk.shipments.detail(id) });
       qc.invalidateQueries({ queryKey: qk.shipments.costRegister(id) });
     }
+    // Trip list MÃ LÔ HÀNG column and the trip forms read shipmentCode via a
+    // server join — a lô rename must drop those caches (same as useLinkTripShipment).
+    qc.invalidateQueries({ queryKey: qk.trips.all });
     // Lô writes can move totals surfaced elsewhere (dashboard ops alerts).
     qc.invalidateQueries({ queryKey: qk.dashboard.main });
   };
