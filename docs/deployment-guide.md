@@ -8,7 +8,7 @@
 |-------------|--------|------|--------|
 | **Local dev** | `localhost` | Local machine | Manual (`make dev`) |
 | **Demo staging** | `demo.tingting.vip` | `/opt/demo/` | Manual (`make demo`) |
-| **Production** | `nepo.tingting.vip` | `/opt/nepocorp/` | Manual (`make deploy`) — user go-ahead required |
+| **Production** | `nepo.tingting.vip` | `/opt/nepocorp/` | Manual (`make nepocorp`) — user go-ahead required |
 | **Vantai (separate)** | `vantai.tingting.vip` | `/opt/vantai/` | Own stack, reserved for the silversea build |
 
 There is **no deploy workflow in CI** — `.github/workflows/` holds no workflows. Deploys are the `make` targets below, cut from a clean detached worktree so uncommitted work never reaches an image.
@@ -90,17 +90,17 @@ git worktree add --detach /tmp/cut-<sha> <freeze-sha>
 cp backend/.env /tmp/cut-<sha>/backend/.env     # the Makefiles `include .env` for Docker Hub creds
 cd /tmp/cut-<sha>
 make demo            # staging first: push images + recreate demo backend/frontend + migrate
-make deploy          # production: push images + recreate nepocorp backend/frontend + migrate
+make nepocorp       # production: push images + recreate nepocorp backend/frontend + migrate
 git worktree remove --force /tmp/cut-<sha>
 ```
 
-Images are tagged `:latest` and `:<short-sha>` of the worktree's HEAD (`tingting-backend`, `tingting-frontend` on Docker Hub). `make deploy` == `make push && make deploy-backend && make deploy-frontend`; step by step:
+Images are tagged `:latest` and `:<short-sha>` of the worktree's HEAD (`tingting-backend`, `tingting-frontend` on Docker Hub). `make nepocorp` == `make push && make nepocorp-backend && make nepocorp-frontend`; step by step:
 
 ```bash
-make push-backend    # Build & push backend image to Docker Hub
-make push-frontend   # Build & push frontend image to Docker Hub
-make deploy-backend  # Pull & restart backend + run migrations
-make deploy-frontend # Pull & restart frontend
+make push-backend       # Build & push backend image to Docker Hub
+make push-frontend      # Build & push frontend image to Docker Hub
+make nepocorp-backend   # Pull & restart production backend + run migrations
+make nepocorp-frontend  # Pull & restart production frontend
 ```
 
 Release order is local → demo → prod; prod requires explicit user go-ahead every time, and agents never log into prod (credential-free checks only).
