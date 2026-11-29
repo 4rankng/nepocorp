@@ -69,8 +69,8 @@ describe('create trip recovery', () => {
   it.each([
     { legs: [{ ...validLegs[0], destination: '' }], state: {} },
     { legs: [{ ...validLegs[0], km: '-1' }], state: {} },
-    { legs: [{ ...validLegs[0], km: '' }], state: {} },
-    { legs: [{ ...validLegs[0], km: '0' }], state: {} },
+    { legs: [{ ...validLegs[0], km: '' }], state: { fuelMode: FuelMode.AUTO } },
+    { legs: [{ ...validLegs[0], km: '0' }], state: { fuelMode: FuelMode.AUTO } },
     { legs: validLegs, state: { fuelSupplementLiters: '5', fuelSupplementReason: '' } },
     // A fat-fingered pump price (225 thay vì 22.500) would book a nonsense
     // fuel payable — kanban 081026232520.
@@ -83,11 +83,20 @@ describe('create trip recovery', () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
-  it('blocks the save on a 0-km leg with the explicit distance message', async () => {
-    const { result } = setup({ legs: [{ ...validLegs[0], km: '' }] });
+  it('blocks the save on a 0-km leg with the explicit distance message when fuel is computed by formula', async () => {
+    const { result } = setup({ legs: [{ ...validLegs[0], km: '' }], state: { fuelMode: FuelMode.AUTO } });
     await act(async () => { await result.current.handleSubmit(); });
     expect(result.current.error).toBe('Chặng 1: Vui lòng nhập Cự ly (km) cho chặng.');
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('saves a khoán (FLAT_RATE) plan without leg distance — 29/11 rule, only formula fuel requires km', async () => {
+    for (const km of ['', '0']) {
+      const { result } = setup({ legs: [{ ...validLegs[0], km }] });
+      await act(async () => { expect(await result.current.handleSubmit()).toBe(42); });
+      expect(result.current.error).toBe('');
+    }
+    expect(api.post).toHaveBeenCalledTimes(2);
   });
 
   it('blocks an external plan that has no carrier partner or freight cost', async () => {

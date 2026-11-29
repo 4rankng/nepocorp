@@ -151,9 +151,12 @@ const handleSubmit = useCallback(
           return;
         }
         const kmRaw = (leg.km ?? '').toString().trim();
-        // A leg without distance silently computes a near-zero fuel total and
-        // leaves the trip stuck with a nonsensical cost — require it up front.
-        if (kmRaw === '' || Number(kmRaw) === 0) {
+        // Formula fuel (AUTO) computes from leg distance — a leg without km
+        // silently yields a near-zero fuel total, so require it up front.
+        // Khoán (FLAT_RATE) is priced per trip, not from distance (KB Ch.2,
+        // rule 29/11 superseding the NEPO-67 0-km block): only formula fuel
+        // requires the distance.
+        if (s.fuelMode === FuelMode.AUTO && (kmRaw === '' || Number(kmRaw) === 0)) {
           const msg = `Chặng ${leg.sequence}: Vui lòng nhập Cự ly (km) cho chặng.`;
           s.setError(msg);
           showToast({ kind: 'error', message: msg });
