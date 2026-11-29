@@ -212,6 +212,47 @@ describe('NEPO-61 shipment auto-code', () => {
   });
 });
 
+describe('NEPO-78 user-set lot code', () => {
+  test('stores a user-entered code verbatim (no [Mã KH][Năm][STT] generation)', async () => {
+    const mct = await seedCustomer('Mộc Trà mã tự đặt', 'MCTU');
+    const code = `PTF-${suffix}-1`;
+    const shipment = await createShipment({ customerId: mct.id, shipmentCode: code }, null);
+    createdShipmentIds.push(shipment.id);
+    assert.equal(shipment.shipmentCode, code);
+  });
+
+  test('blank code keeps the auto-generated fallback; duplicate user codes are rejected', async () => {
+    const mct = await seedCustomer('Mộc Trà mã trùng', 'MCTR');
+    const first = await createShipment({ customerId: mct.id, shipmentCode: `PTF-${suffix}-A` }, null);
+    createdShipmentIds.push(first.id);
+    await assert.rejects(
+      () => createShipment({ customerId: mct.id, shipmentCode: `PTF-${suffix}-A` }, null),
+      (error: unknown) => error instanceof ApiError && error.statusCode === 409,
+    );
+    const auto = await createShipment({ customerId: mct.id, shipmentCode: '   ' }, null);
+    createdShipmentIds.push(auto.id);
+    const year = String(new Date().getFullYear() % 100).padStart(2, '0');
+    assert.match(auto.shipmentCode, new RegExp(`^MCTR${year}\\d{3,}$`));
+  });
+
+  test('edit renames the code, rejects collisions, and a blank value keeps the current one', async () => {
+    const mct = await seedCustomer('Mộc Trà sửa mã', 'MCTS');
+    const a = await createShipment({ customerId: mct.id, shipmentCode: `PTF-${suffix}-B` }, null);
+    createdShipmentIds.push(a.id);
+    const b = await createShipment({ customerId: mct.id, shipmentCode: `PTF-${suffix}-C` }, null);
+    createdShipmentIds.push(b.id);
+
+    const renamed = await updateShipment(a.id, { shipmentCode: `PTF-${suffix}-B2` });
+    assert.equal(renamed.shipmentCode, `PTF-${suffix}-B2`);
+    await assert.rejects(
+      () => updateShipment(a.id, { shipmentCode: `PTF-${suffix}-C` }),
+      (error: unknown) => error instanceof ApiError && error.statusCode === 409,
+    );
+    const kept = await updateShipment(a.id, { shipmentCode: null });
+    assert.equal(kept.shipmentCode, `PTF-${suffix}-B2`);
+  });
+});
+
 describe('NEPO-61 lô profit rollup', () => {
   test('collect/pay split excludes awaiting-invoice rows; trip cost flows in', async () => {
     const mct = await seedCustomer('Mộc Trà lợi nhuận', 'MCT');

@@ -1,7 +1,8 @@
 /**
  * ShipmentFormModal — tạo/sửa lô hàng (NEPO-61).
- * Create: customer + flowType only are meaningful up front (the lô code is
- * server-generated); sea fields, dates and tờ khai edit any time.
+ * Create: customer + flowType + optional user-set Mã lô (NEPO-78; blank falls
+ * back to the server-generated [Mã KH][Năm][STT]); sea fields, dates and tờ
+ * khai edit any time.
  * Edit: customer select is disabled — the backend rejects a customer change
  * on an existing lô.
  */
@@ -30,6 +31,7 @@ interface Props {
 }
 
 interface FormState {
+  shipmentCode: string;
   customerId: string;
   flowType: TripFlowType | '';
   shippingLine: string;
@@ -49,6 +51,7 @@ interface FormState {
 
 function formFromShipment(s: Shipment | null): FormState {
   return {
+    shipmentCode: s?.shipmentCode ?? '',
     customerId: s?.customerId != null ? String(s.customerId) : '',
     flowType: s?.flowType ?? '',
     shippingLine: s?.shippingLine ?? '',
@@ -109,6 +112,7 @@ export default function ShipmentFormModal({ isOpen, onClose, shipment, onCreated
 
   const validate = (): string | null => {
     if (!form.customerId) return 'Khách hàng là bắt buộc.';
+    if (form.shipmentCode.trim().length > 32) return 'Mã lô tối đa 32 ký tự.';
     return null;
   };
 
@@ -120,6 +124,7 @@ export default function ShipmentFormModal({ isOpen, onClose, shipment, onCreated
     }
     setValidation(null);
     const payload = {
+      shipmentCode: form.shipmentCode.trim() || null,
       customerId: Number(form.customerId),
       flowType: form.flowType === '' ? null : (form.flowType as TripFlowType),
       shippingLine: form.shippingLine.trim() || null,
@@ -173,6 +178,14 @@ export default function ShipmentFormModal({ isOpen, onClose, shipment, onCreated
     >
       <div className="shipment-form">
         {validation && <p className="shipment-form__error" role="alert">{validation}</p>}
+
+        <div className="shipment-form__grid">
+          <div className="field">
+            <label htmlFor="shipment-code">Mã lô</label>
+            <input id="shipment-code" className="input" value={form.shipmentCode} onChange={e => set({ shipmentCode: e.target.value })} placeholder="VD: PTF26015" />
+            <small className="shipment-form__hint">Để trống khi tạo: hệ thống tự sinh [Mã KH][Năm][STT].</small>
+          </div>
+        </div>
 
         <div className="shipment-form__grid">
           <div className="field">

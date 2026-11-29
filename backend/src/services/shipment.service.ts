@@ -391,19 +391,15 @@ async function ensureCustomerShipmentPrefix(customer: {
  * (codes stay unique; interleaved numbers are acceptable — the prefix is the
  * customer's identity, not a unique key).
  */
-export async function createShipment(input: CreateShipmentInput, userId: number | null, role?: Role | null): Promise<Shipment> {
-  const [customer] = await db.select({
-    id: s.customers.id,
-    name: s.customers.name,
-    shortName: s.customers.shortName,
-  }).from(s.customers)
-    .where(and(eq(s.customers.id, input.customerId), isNull(s.customers.deletedAt)))
-    .limit(1);
-  if (!customer) throw new ApiError(404, 'Không tìm thấy khách hàng');
+async function nextAutoShipmentCode(customer: {
+  id: number;
+  name: string;
+  shortName: string | null;
+}, role?: Role | null): Promise<string> {
   const prefix = await ensureCustomerShipmentPrefix(customer, role);
   const year = new Date().getFullYear();
   const yearPrefix = `${prefix}${String(year % 100).padStart(2, '0')}`;
-  const code = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shipments:${prefix}:${year}`}))`);
     const rows = await tx.select({ code: s.shipments.shipmentCode })
       .from(s.shipments)
@@ -416,6 +412,34 @@ export async function createShipment(input: CreateShipmentInput, userId: number 
     }
     return buildShipmentCode(prefix, year, maxSeq + 1);
   });
+}
+
+/** NEPO-78 — mã lô người dùng tự đặt phải duy nhất trong bảng shipments. */
+async function assertShipmentCodeFree(code: string): Promise<void> {
+  const [dup] = await db.select({ id: s.shipments.id })
+    .from(s.shipments)
+    .where(eq(s.shipments.shipmentCode, code))
+    .limit(1);
+  if (dup) throw new ApiError(409, 'Mã lô đã tồn tại');
+}
+
+/**
+ * NEPO-78 — mã lô do người dùng tự đặt khi tạo (vd PTF26015); bỏ trống → hệ
+ * thống sinh [Mã KH][Năm][STT] như cũ. Mã người dùng lưu nguyên văn (không
+ * tiền tố [Mã KH]) và phải duy nhất.
+ */
+export async function createShipment(input: CreateShipmentInput, userId: number | null, role?: Role | null): Promise<Shipment> {
+  const [customer] = await db.select({
+    id: s.customers.id,
+    name: s.customers.name,
+    shortName: s.customers.shortName,
+  }).from(s.customers)
+    .where(and(eq(s.customers.id, input.customerId), isNull(s.customers.deletedAt)))
+    .limit(1);
+  if (!customer) throw new ApiError(404, 'Không tìm thấy khách hàng');
+  const userCode = typeof input.shipmentCode === 'string' ? input.shipmentCode.trim() : '';
+  if (userCode) await assertShipmentCodeFree(userCode);
+  const code = userCode ? userCode : await nextAutoShipmentCode(customer, role);
   const [row] = await db.insert(s.shipments).values({
     shipmentCode: code,
     customerId: input.customerId,
@@ -446,6 +470,12 @@ export async function updateShipment(id: number, input: UpdateShipmentInput): Pr
     throw new ApiError(400, 'Không thể đổi khách hàng của lô (mã lô gắn với khách hàng)');
   }
   const set: Record<string, unknown> = { updatedAt: new Date() };
+  // NEPO-78 — sửa mã lô: giá trị mới phải duy nhất; bỏ trống = giữ nguyên.
+  const nextCode = typeof input.shipmentCode === 'string' ? input.shipmentCode.trim() : '';
+  if (nextCode && nextCode !== current.shipmentCode) {
+    await assertShipmentCodeFree(nextCode);
+    set.shipmentCode = nextCode;
+  }
   const fields = [
     'flowType', 'shippingLine', 'bookingNo', 'blNo', 'vesselVoyage', 'pol', 'pod',
     'etd', 'eta', 'cutoffDate', 'containerSeals',

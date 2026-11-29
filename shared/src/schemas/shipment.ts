@@ -15,6 +15,9 @@ const shipmentDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có d
 const optionalShortText = (max: number) => z.string().trim().max(max).optional().nullable();
 
 export const createShipmentSchema = z.object({
+  // NEPO-78 — mã lô do người dùng tự đặt khi tạo (vd PTF26015). Bỏ trống →
+  // hệ thống sinh [Mã KH][Năm][STT] như cũ; khi sửa, bỏ trống = giữ nguyên.
+  shipmentCode: z.string().trim().max(32, 'Mã lô tối đa 32 ký tự').optional().nullable(),
   customerId: z.coerce.number().int().positive({ message: 'Khách hàng là bắt buộc' }),
   // NEPO-62 — Hàng Xuất / Hàng Nhập decides the debit-note fee order.
   flowType: z.enum(['XUAT', 'NHAP']).nullable().optional(),
