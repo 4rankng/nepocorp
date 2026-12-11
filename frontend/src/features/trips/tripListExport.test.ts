@@ -37,4 +37,29 @@ describe('buildTripListExportRows (kanban 101026203100)', () => {
     expect(((profit / exVat) * 100).toFixed(1)).toBe('30.4');
     expect((getTripDisplayMarginPct(vatTrip) ?? 0).toFixed(1)).toBe('30.4');
   });
+
+  it('exports Vietnamese status labels for every TripStatus instead of raw enum codes', () => {
+    const statuses = [
+      [TripStatus.CREATED, 'Mới tạo'],
+      [TripStatus.IN_TRANSIT, 'Đang chạy'],
+      [TripStatus.COMPLETED, 'Hoàn thành'],
+      [TripStatus.LOCKED, 'Đã khóa'],
+      [TripStatus.CANCELED, 'Đã hủy'],
+    ] as const;
+    const trips = statuses.map(([status], idx) => ({
+      ...vatTrip,
+      id: 400 + idx,
+      status,
+    } as TripDetail));
+
+    const statusCol = TRIP_LIST_EXPORT_HEADERS.indexOf('Trạng thái');
+    expect(statusCol).toBe(TRIP_LIST_EXPORT_HEADERS.length - 1);
+
+    const rows = buildTripListExportRows(trips);
+    const exportedStatuses = rows.map((row) => row[statusCol]);
+    expect(exportedStatuses).toEqual(statuses.map(([, label]) => label));
+    for (const [rawCode] of statuses) {
+      expect(exportedStatuses).not.toContain(rawCode);
+    }
+  });
 });

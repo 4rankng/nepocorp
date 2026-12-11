@@ -15,7 +15,7 @@ import { ClickableCard } from '../components/shared/ClickableCard';
 import { Breadcrumbs, Alert } from '../components/shared';
 import { useDebouncedValue, useTableQueryState, EmptyState, Pagination } from '../design-system';
 import { buildTripColumns, tripRowStyle, TripMobileCard, TripFiltersBar, defaultStatusCounts, DEFAULT_WARN_THRESHOLD, PAGE_SIZE, createTripListReturnState, readTripListReturnState, shouldSyncTripListReturnState, type StatusFilter, type StatusCounts, type TripQuickEditDraft, getMissingPlanFields, isTripToday } from '../features/trips';
-import { TRIP_LIST_EXPORT_HEADERS, buildTripListExportRows } from '../features/trips/tripListExport';
+import { TRIP_LIST_EXPORT_COLUMN_TYPES, TRIP_LIST_EXPORT_HEADERS, TRIP_LIST_EXPORT_TOTALS_COLUMNS, buildTripListExportRows, buildTripListExportSubtitle } from '../features/trips/tripListExport';
 import { TripQuickEditMobileCard } from '../features/trips/tripQuickEditCard';
 import { columnClass, draftChanged, figuresPayloadFromDraft, invalidQuickField, isEditableInQuickMode, quickDraftFromTrip, QUICK_DRAFT_FIELD_LABELS } from './trip-list-helpers';
 import { TripListHero } from './trip-list-hero';
@@ -364,21 +364,18 @@ export default function TripListPage() {
     }
     const rows = buildTripListExportRows(allTrips);
     const { downloadCSV } = await import('../lib/csv');
-    const filterParts: string[] = [];
-    if (listDateFrom && listDateTo) filterParts.push(`Từ ${listDateFrom} đến ${listDateTo}`);
-    else if (listDateFrom) filterParts.push(`Từ ${listDateFrom}`);
-    else if (listDateTo) filterParts.push(`Đến ${listDateTo}`);
-    if (statusFilter) filterParts.push(`Trạng thái: ${statusFilter}`);
-    if (truckFilter) filterParts.push(`Xe: #${truckFilter}`);
-    if (customerFilter) filterParts.push(`Khách hàng: #${customerFilter}`);
-    if (debouncedSearch) filterParts.push(`Tìm kiếm: "${debouncedSearch}"`);
     await downloadCSV(`so-chuyen-${new Date().toISOString().slice(0, 10)}.csv`, TRIP_LIST_EXPORT_HEADERS, rows, {
       title: 'SỔ CHUYẾN ĐI',
-      subtitle: filterParts.join(' · ') || 'Tất cả chuyến trong kỳ',
-      columnTypes: ['text', 'text', 'text', 'text', 'date', 'km', 'text', 'text', 'liters', 'text', 'currency', 'currency', 'currency', 'currency', 'currency', 'currency', 'currency', 'currency', 'currency', 'text'],
-      // "Trả hàng 2 điểm" remains an audit column, but is already included in
-      // "Tổng tiền đi đường lái xe nhận" and must not be summed twice.
-      totalsColumns: [5, 8, 10, 11, 12, 13, 14, 15, 17, 18],
+      subtitle: buildTripListExportSubtitle({
+        dateFrom: listDateFrom,
+        dateTo: listDateTo,
+        status: statusFilter,
+        truckId: truckFilter,
+        customerId: customerFilter,
+        search: debouncedSearch,
+      }),
+      columnTypes: TRIP_LIST_EXPORT_COLUMN_TYPES,
+      totalsColumns: TRIP_LIST_EXPORT_TOTALS_COLUMNS,
       totalsLabel: 'TỔNG CỘNG',
     });
   }, [statusFilter, truckFilter, customerFilter, debouncedSearch, listDateFrom, listDateTo]);
