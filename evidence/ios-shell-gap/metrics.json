@@ -1,0 +1,66 @@
+{
+  "A_faithful_390x844": {
+    "iosStandaloneClass": true,
+    "appHeightProp": "844px",
+    "innerHeight": 844,
+    "appRect": {
+      "top": 0,
+      "height": 844,
+      "bottom": 844
+    },
+    "strip": {
+      "position": "fixed",
+      "height": "0px",
+      "pointerEvents": "none",
+      "background": "rgb(227, 232, 229)"
+    }
+  },
+  "B_short_viewport_390x810": {
+    "iosStandaloneClass": true,
+    "appHeightProp": "844px",
+    "innerHeight": 810,
+    "appRect": {
+      "top": 0,
+      "height": 844,
+      "bottom": 844
+    },
+    "strip": {
+      "position": "fixed",
+      "height": "0px",
+      "pointerEvents": "none",
+      "background": "rgb(227, 232, 229)"
+    }
+  },
+  "C_media_query_only": {
+    "iosStandaloneClass": false,
+    "appHeightProp": "",
+    "innerHeight": 844,
+    "appRect": {
+      "top": 0,
+      "height": 844,
+      "bottom": 844
+    },
+    "strip": {
+      "position": "fixed",
+      "height": "0px",
+      "pointerEvents": "none",
+      "background": "rgb(227, 232, 229)"
+    }
+  },
+  "D_late_standalone_flag": {
+    "iosStandaloneClass": true,
+    "appHeightProp": "844px",
+    "innerHeight": 844,
+    "appRect": {
+      "top": 0,
+      "height": 844,
+      "bottom": 844
+    },
+    "strip": {
+      "position": "fixed",
+      "height": "0px",
+      "pointerEvents": "none",
+      "background": "rgb(227, 232, 229)"
+    }
+  }
+}
