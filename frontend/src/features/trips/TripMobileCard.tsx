@@ -193,7 +193,7 @@ export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopy
           )}
         </div>
         <div className="mm">
-          <span className="lab">LN gộp</span>
+          <span className="lab" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
           <span className={grossProfit !== 0 ? `val${grossProfit < 0 ? ' warn' : ''}` : 'val empty'}>
             {grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}
           </span>

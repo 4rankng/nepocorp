@@ -43,7 +43,7 @@ export type {
   CreateTripRequest, TripLegInput, UpdateTripFiguresRequest,
   BulkUpdateTripFiguresRequest, BulkUpdateTripFiguresResponse,
   CreatePaymentRequest, CreatePenaltyRequest, CreateAdjustmentRequest,
-  LoginResponse, PaginatedResponse, DashboardStats, DashboardDecisionItem, DashboardDecisionKind, DashboardDecisionSeverity, CustomerStatement, AgingBucket, UnpaidTrip, PeriodSummary, StatementLine, StatementPeriodTotals, StatementVoucher, StatementVoucherLine, StatementBalancePair, FastStatementDetail,
+  LoginResponse, PaginatedResponse, DashboardStats, ProvisionalGrossProfitSummary, ProvisionalProfitWindow, DashboardDecisionItem, DashboardDecisionKind, DashboardDecisionSeverity, CustomerStatement, AgingBucket, UnpaidTrip, PeriodSummary, StatementLine, StatementPeriodTotals, StatementVoucher, StatementVoucherLine, StatementBalancePair, FastStatementDetail,
   SalaryPeriod, SalaryPeriodRange, PnlTruck, PnlMaintenanceItem, PnlTripDetail, PnlReport,
   Supplier, ExpenseCategory, Expense, ExpenseWithRefs, PayableSummary, PayablesCategory, SupplierStatement, SupplierFuelStatement, SupplierFuelStatementRow, SupplierFuelStatementUnassignedTrip, RenewalReminder, VendorPaymentRequest,
   TripContainer, TripExpense, TripExpenseWithRefs, ForwarderTripDetail, TripExpenseWithSupplier,
@@ -184,6 +184,8 @@ export {
 } from './calculations/iso6346';
 export { computeDriverRoadAllowance, computeExVatAmount, computeTripTotals, computeRoadAllowance } from './calculations/tripTotals';
 export type { ComputeTripTotalsInput, ComputeTripTotalsOutput } from './calculations/tripTotals';
+export { computeRecordedTripRevenue, computeTripCost, provisionalProfitWindow, sumProvisionalGrossProfit } from './calculations/provisionalProfit';
+export type { ProvisionalProfitTripInput, ProvisionalGrossProfitTrip } from './calculations/provisionalProfit';
 export { computeFifoAging, bucketOpenInvoices, maxOpenInvoiceAgeDays } from './calculations/fifoAging';
 export type { FifoAgingInput, AgingBuckets, OpenInvoice } from './calculations/fifoAging';
 export { computeVehicleAlerts, VEHICLE_ALERT_LABELS } from './calculations/vehicleAlerts';

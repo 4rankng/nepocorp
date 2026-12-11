@@ -131,7 +131,11 @@ export function getExternalTripPreviewGrossProfit(trip: ExternalTripPreviewInput
 export function getTripDisplayGrossProfit(trip: TripDetail): number {
   const externalFinancials = getExternalTripFinancials(trip);
   if (externalFinancials) return externalFinancials.grossProfit;
-  return Number(trip.grossProfit ?? 0);
+  // An own-truck trip's profit is the recorded figure. A row inserted without
+  // totals (gross_profit NULL) has none to show, so it falls back to the
+  // display equation every neighbour prints: revenue − cost.
+  if (trip.grossProfit != null) return Number(trip.grossProfit);
+  return getTripDisplayRevenue(trip) - getTripDisplayTotalCost(trip);
 }
 
 export interface TripRevenueBasis {

@@ -112,7 +112,7 @@ export function FinancialCard({ derived, customerCommission = 0 }: FinancialCard
             <span className="v"><Money value={totalCost} /></span>
           </div>
           <div className="pl-total">
-            <span className="k">Lợi nhuận gộp</span>
+            <span className="k" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">Lợi nhuận gộp tạm tính</span>
             <span className="v"><Money value={Math.abs(grossProfit)} sign={grossProfit > 0 ? '+' : grossProfit < 0 ? '−' : undefined} /></span>
           </div>
         </div>

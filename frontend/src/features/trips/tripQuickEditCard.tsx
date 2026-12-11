@@ -38,7 +38,7 @@ export function QuickEditTripSummary({ trip }: { trip: TripDetail }) {
         ) : null}
       </div>
       <div>
-        <span>LN gộp</span>
+        <span title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
         <b className={grossProfit < 0 ? 'money-loss' : ''}>{grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}</b>
         {grossProfit > 0 && marginPct !== null && (
           <div className="quick-card-cost-details">

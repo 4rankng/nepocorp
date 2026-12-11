@@ -479,7 +479,7 @@ export function buildTripColumns(
     },
     {
       id: 'revenue',
-      // Reader sees the ex-VAT revenue the "LN gộp" column is computed on,
+      // Reader sees the ex-VAT revenue the "LN gộp tạm tính" column is computed on,
       // with the VAT-inclusive contract value as a labeled memo; the quick
       // editor types that contract value (the same figure the trip form
       // stores), so the header names the basis per mode (kanban 101026203100).
@@ -543,7 +543,7 @@ export function buildTripColumns(
       cell: ({ row }) => {
         const trip = row.original;
         const ancillaryCosts = getAncillaryTripCostBreakdown(trip);
-        // Hired-carrier freight shows ex-VAT — the cost the "LN gộp" column is
+        // Hired-carrier freight shows ex-VAT — the cost the "LN gộp tạm tính" column is
         // measured against; the as-paid (gồm VAT) AP figure stays as a memo
         // (kanban 101026203100).
         const displayCost = getTripDisplayTotalCost(trip);
@@ -569,7 +569,7 @@ export function buildTripColumns(
     },
     {
       id: 'grossProfit',
-      header: 'LN gộp',
+      header: 'LN gộp tạm tính',
       accessorFn: (row) => getTripDisplayGrossProfit(row),
       cell: ({ row }) => {
         const trip = row.original;

@@ -1450,6 +1450,34 @@ export interface PaginatedResponse<T> {
   pageSize: number;
 }
 
+/** Cửa sổ ngày khởi hành [from, to] gồm 2 đầu (YYYY-MM-DD) của lợi nhuận gộp tạm tính. */
+export interface ProvisionalProfitWindow {
+  /** Mùng 1 của tháng đang xem. */
+  from: string;
+  /** Hôm nay với tháng hiện tại; ngày cuối tháng với tháng đã qua. */
+  to: string;
+}
+
+/**
+ * Tổng lợi nhuận gộp tạm tính từ đầu tháng đến hiện tại, tính theo ngày
+ * chuyến (ngày khởi hành): doanh thu ghi nhận − chi phí của mọi chuyến chưa
+ * hủy trong cửa sổ, kể cả chuyến chưa chốt. "Tạm tính" vì số chưa quyết toán
+ * cuối kỳ.
+ */
+export interface ProvisionalGrossProfitSummary {
+  /** Null khi xem tháng tương lai — chưa có ngày nào để cộng. */
+  window: ProvisionalProfitWindow | null;
+  /** Σ doanh thu ghi nhận (cước chưa VAT trừ hoa hồng khách hàng). */
+  revenue: number;
+  /** Σ chi phí chuyến: xe nhà là chi phí chạy xe, xe ngoài là cước thuê chưa VAT. */
+  costs: number;
+  /** revenue − costs. */
+  profit: number;
+  /** Số chuyến được cộng. */
+  tripCount: number;
+}
+
+
 export interface DashboardStats {
   revenue: number;
   costs: number;
@@ -1483,6 +1511,11 @@ export interface DashboardStats {
    * Optional so cached payloads from before this field existed keep rendering.
    */
   opsToday?: OpsToday;
+  /**
+   * Tổng lợi nhuận gộp tạm tính từ đầu tháng đến hiện tại, theo ngày khởi
+   * hành. Optional: payload cache từ trước khi có trường này chưa mang nó.
+   */
+  provisionalGrossProfit?: ProvisionalGrossProfitSummary;
 }
 
 /** One shipment alert row for the dashboard's operational strip. */

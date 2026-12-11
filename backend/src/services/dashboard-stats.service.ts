@@ -8,6 +8,7 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { eq, and, isNull, isNotNull, ne, sql, gte, desc } from 'drizzle-orm';
 import { TripStatus, parseThreshold, SHIPMENT_CUTOFF_WARN_DAYS, type DashboardDecisionItem, type OpsToday, type ShipmentOpsAlert } from '@tingting/shared';
+import { getProvisionalGrossProfitSummary } from './provisional-profit.service';
 import { getReceivablesSummary, getTopOverdueCustomer, CURRENT_AGING_RANGE } from './aging.service';
 import { cacheGet } from '../lib/redis';
 import { salaryPeriodDateRange, localDateStr, resolveCapTableSnapshot } from './reporting-shared';
@@ -244,10 +245,16 @@ export async function getDashboardStats(month?: number, year?: number) {
       },
     };
 
+    // Lợi nhuận gộp tạm tính từ đầu tháng đến nay — mọi chuyến chưa hủy theo
+    // ngày khởi hành, kể cả chuyến chưa chốt; khác với grossProfit ở trên,
+    // số của P&L chỉ tính chuyến đã hoàn thành / đã khóa trong kỳ lương.
+    const provisionalGrossProfit = await getProvisionalGrossProfitSummary(periodMonth, periodYear);
+
     return {
       revenue,
       costs,
       grossProfit,
+      provisionalGrossProfit,
       // The full P&L KPI set, straight from the same getPnlReport() snapshot
       // /reports/pnl serves for this period. The KPI row reads these while the
       // P&L query is still in flight, so both sources must carry identical

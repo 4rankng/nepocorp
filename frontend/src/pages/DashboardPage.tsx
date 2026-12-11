@@ -421,6 +421,7 @@ export default function DashboardPage() {
         totalOutstanding={receivablesSummary?.totalOutstanding ?? 0}
         overdueCustomers={receivablesSummary?.overdueCustomers ?? 0}
         over90Count={over90Count}
+        provisionalGrossProfit={stats?.provisionalGrossProfit}
         onNavigate={navigate}
       />
 

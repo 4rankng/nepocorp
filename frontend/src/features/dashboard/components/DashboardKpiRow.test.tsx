@@ -8,6 +8,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DashboardKpiRow } from './DashboardKpiRow';
+import type { ProvisionalGrossProfitSummary } from '@tingting/shared';
 
 const BASE = {
   currentMonth: 10,
@@ -61,5 +62,54 @@ describe('DashboardKpiRow (NEPO-13)', () => {
     expect(screen.getByText(/13 quá hạn · 5 trên 90 ngày/)).toBeTruthy();
     fireEvent.click(screen.getByText('Xem công nợ →'));
     expect(onNavigate).toHaveBeenCalledWith('/debt');
+  });
+});
+
+describe('DashboardKpiRow — Tổng lợi nhuận gộp tạm tính (đầu tháng → nay)', () => {
+  const provisional: ProvisionalGrossProfitSummary = {
+    window: { from: '2026-12-01', to: '2026-12-11' },
+    revenue: 20_800_000,
+    costs: 9_500_000,
+    profit: 11_300_000,
+    tripCount: 3,
+  };
+
+  it('ghi rõ tên số, khoảng ngày khởi hành và các chuyến được cộng', () => {
+    render(<DashboardKpiRow {...BASE} provisionalGrossProfit={provisional} />);
+    expect(screen.getByText('Tổng lợi nhuận gộp tạm tính')).toBeTruthy();
+    expect(screen.getByText('01/12 → 11/12')).toBeTruthy();
+    expect(screen.getByText('11.300.000')).toBeTruthy();
+    expect(screen.getByText('3 chuyến · doanh thu 20.800.000 ₫ − chi phí 9.500.000 ₫ · chưa quyết toán cuối')).toBeTruthy();
+  });
+
+  it('mỗi số tiền chỉ mang một ký hiệu ₫', () => {
+    const { container } = render(<DashboardKpiRow {...BASE} provisionalGrossProfit={provisional} />);
+    const row = container.querySelector('.wf-kpi--span');
+    expect(row?.textContent).toContain('11.300.000 ₫');
+    expect(row?.textContent).not.toContain('₫ ₫');
+  });
+
+  it('tháng đã qua: khoảng ngày là cả tháng', () => {
+    render(<DashboardKpiRow {...BASE} provisionalGrossProfit={{
+      ...provisional, window: { from: '2026-11-01', to: '2026-11-30' },
+    }} />);
+    expect(screen.getByText('01/11 → 30/11')).toBeTruthy();
+  });
+
+  it('lỗ hiện rõ dấu trừ', () => {
+    render(<DashboardKpiRow {...BASE} provisionalGrossProfit={{ ...provisional, profit: -2_000_000 }} />);
+    expect(screen.getByText('−2.000.000')).toBeTruthy();
+  });
+
+  it('tháng chưa bắt đầu: báo chưa đến kỳ thay vì một số 0 gây hiểu nhầm', () => {
+    render(<DashboardKpiRow {...BASE} provisionalGrossProfit={{ window: null, revenue: 0, costs: 0, profit: 0, tripCount: 0 }} />);
+    expect(screen.getByText('chưa đến kỳ')).toBeTruthy();
+    expect(screen.getByText('Tháng chưa bắt đầu — chưa có chuyến để tính.')).toBeTruthy();
+  });
+
+  it('chưa có số (payload cache cũ) thì không vẽ dòng', () => {
+    const { container } = render(<DashboardKpiRow {...BASE} />);
+    expect(container.querySelector('.wf-kpi--span')).toBeNull();
+    expect(screen.queryByText('Tổng lợi nhuận gộp tạm tính')).toBeNull();
   });
 });

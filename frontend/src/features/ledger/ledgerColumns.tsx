@@ -745,7 +745,7 @@ export function buildLedgerColumns(ctx: LedgerCellContext): Array<LedgerLeaf | L
       },
       {
         id: 'grossProfit',
-        header: '(Lợi nhuận)',
+        header: '(LN gộp tạm tính)',
         meta: { group: 'result', align: 'num' },
         cell: ({ row }) => {
           const r = row.original;

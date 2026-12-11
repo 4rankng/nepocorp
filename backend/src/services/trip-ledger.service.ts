@@ -819,7 +819,7 @@ const LEDGER_EXPORT_COLUMNS: LedgerExportColumn[] = [
   { header: 'Số dư TU', width: 13, kind: 'money', value: r => r.outstandingAdvance },
   { header: 'Hoàn ứng', width: 18, value: r => joinNonEmpty(r.settlements.map(st => st.code)) },
   { header: 'Tổng chi phí', width: 14, kind: 'money', value: r => r.totalCost },
-  { header: '(Lợi nhuận)', width: 14, kind: 'money', value: r => r.grossProfit },
+  { header: '(LN gộp tạm tính)', width: 14, kind: 'money', value: r => r.grossProfit },
   {
     header: 'Trạng thái',
     width: 12,

@@ -299,6 +299,22 @@ describe('getTripDisplayGrossProfit', () => {
 
     expect(getTripDisplayGrossProfit(trip)).toBe(-876500);
   });
+
+  it('falls back to revenue − cost when the stored profit was never computed', () => {
+    // A trip inserted without totals (gross_profit NULL) must still add up on
+    // screen like every other row — 10.000.000 − 1.000.000, not a blank 0 —
+    // so the month total on Tổng quan reconciles with the trip figures.
+    const trip = {
+      carrierType: 'OWN',
+      revenue: '10000000',
+      vatRate: '0',
+      totalCost: '1000000',
+      grossProfit: null,
+    } as unknown as TripDetail;
+
+    expect(getTripDisplayGrossProfit(trip)).toBe(9_000_000);
+    expect(getTripDisplayRevenue(trip) - getTripDisplayTotalCost(trip)).toBe(9_000_000);
+  });
 });
 
 describe('getTripRevenueBasis (kanban 101026203100)', () => {

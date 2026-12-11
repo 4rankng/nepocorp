@@ -87,6 +87,10 @@ describe('FinancialCard', () => {
     expect(screen.getByText('8.466.120')).toBeTruthy();
     expect(screen.getByText('5.459.525')).toBeTruthy();
     expect(screen.getByText('2.379.475')).toBeTruthy();
+    // The trip figure is read off what is recorded so far, before the period
+    // is settled — the total row must say "tạm tính", and say it once.
+    expect(screen.getByText('Lợi nhuận gộp tạm tính')).toBeTruthy();
+    expect(screen.queryByText('Lợi nhuận gộp')).toBeNull();
   });
 
   it('keeps the plain revenue row on a trip without VAT', () => {

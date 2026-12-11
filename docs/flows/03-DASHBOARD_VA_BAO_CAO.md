@@ -46,6 +46,8 @@
 | Lợi nhuận ròng | Doanh thu ex-VAT − Chi phí incl. VAT | VND |
 | Số chuyến | Số chuyến COMPLETED trong kỳ | chuyến |
 
+**Dòng Tổng lợi nhuận gộp tạm tính** (ngay dưới dải KPI): Σ lợi nhuận gộp của từng chuyến **chưa hủy** có **ngày khởi hành** từ mùng 1 của tháng đang xem đến hôm nay (tháng đã qua: cả tháng; tháng tương lai: "chưa đến kỳ"), **kể cả chuyến chưa chốt**. Lợi nhuận gộp của một chuyến = doanh thu ghi nhận (cước chưa VAT trừ hoa hồng KH) − chi phí của chuyến (xe nhà: tổng chi phí chạy xe; xe ngoài: cước thuê chưa VAT). Khác thẻ *Lợi nhuận gộp* — số P&L chỉ lấy chuyến COMPLETED/LOCKED trong kỳ lương và đã trừ bảo dưỡng xe. Phí đi kèm (nâng hạ, hải quan…) là khoản hộ chi lên báo nợ nên không trừ (ADR 0047).
+
 **Biểu đồ xu hướng 12 tháng:** Đường doanh thu (xanh) + đường chi phí (đỏ), tooltip khi hover.
 
 **Biểu đồ chi phí Donut:** Phân bổ 6 hạng mục — Nhiên liệu, Cầu đường, Công lương, Bốc xếp, Dỡ hàng, Khác.
@@ -351,6 +353,16 @@ Trước khi ký chốt báo cáo P&L, kế toán cần **đối chiếu lại s
 | TC-DB-069 | Chênh lệch = 0 khi không có giá thực tế | Chuyến chỉ có `fuelPriceApplied`, không có `fuelActualUnitPrice` | Xem báo cáo variance | Chuyến không xuất hiện trong bảng chi tiết (không điều chỉnh) | High |
 | TC-DB-070 | Bảng chi tiết đúng công thức | Chuyến: 200L, giá cấu hình 28760, giá thực tế 27650 | Xem bảng chi tiết | Chi phí theo cấu hình=5,752,000; chi phí thực tế=5,530,000; chênh lệch=−222,000 | High |
 
+### 5.11 Tổng lợi nhuận gộp tạm tính (TC-DB-071 → TC-DB-075)
+
+| TC-ID | Tiêu đề | Tiền điều kiện | Các bước | Kết quả mong đợi | Ưu tiên |
+|-------|---------|----------------|----------|-------------------|---------|
+| TC-DB-071 | Tổng đúng công thức | 2 chuyến chưa hủy khởi hành trong tháng đến nay: (cước chưa VAT 10M − chi phí 4M) và xe ngoài (cước thu chưa VAT 5M − cước thuê chưa VAT 3M) | Xem `/dashboard` tháng đó | Tổng LN gộp tạm tính = 8,000,000 · 2 chuyến · doanh thu 15M − chi phí 7M | High |
+| TC-DB-072 | Chuyến trải ngang tháng | Chuyến A khởi hành 30/11, kết thúc 02/12; chuyến B khởi hành 09/12, vẫn đang chạy | Xem tổng tháng 11 và tháng 12 | A chỉ về tháng 11, B chỉ về tháng 12 — mỗi chuyến đếm đúng một lần | High |
+| TC-DB-073 | Chuyến không được cộng | 1 chuyến CANCELED, 1 chuyến đã xóa, 1 chuyến khởi hành sau hôm nay | Xem `/dashboard` tháng này | Cả 3 không nằm trong tổng | High |
+| TC-DB-074 | Khớp tổng từng chuyến | Tháng có dữ liệu | Cộng cột *LN gộp tạm tính* các chuyến chưa hủy trong Danh sách chuyến | Bằng số trên Tổng quan | High |
+| TC-DB-075 | Lái xe chung xe không thấy lợi nhuận | Login tài khoản lái xe chung xe | Gọi `/api/reports/dashboard`; mở Giá cước + Chi phí | 403; hai màn vẫn chỉ có Giá cước + Chi phí | High |
+
 ---
 
 ## 6. Ghi chú & Lưu ý
@@ -359,5 +371,6 @@ Trước khi ký chốt báo cáo P&L, kế toán cần **đối chiếu lại s
 - Dashboard lọc client-side theo tháng; Finance P&L lọc server-side
 - Timezone: giờ Việt Nam (UTC+7)
 - Chỉ chuyến COMPLETED được tính vào KPI và báo cáo
+- Ngoại lệ: *Tổng lợi nhuận gộp tạm tính* lấy mọi chuyến chưa hủy theo ngày khởi hành (mùng 1 → hôm nay), kể cả chuyến chưa chốt
 - KPI màu xanh (>0), đỏ (<0), xám (=0)
 - Responsive: KPI 4 cột → 2 cột → 1 cột; biểu đồ full-width; bảng scroll ngang

@@ -179,6 +179,7 @@ CREATED → IN_TRANSIT → COMPLETED → LOCKED
 | Tổng chi phí | Tổng chi phí + tỷ lệ chi/doanh thu |
 | Lợi nhuận gộp | Doanh thu − Chi phí trực tiếp + biên lợi nhuận |
 | Lợi nhuận ròng | Sau khi trừ phí quản lý + thu nhập khác |
+| Tổng lợi nhuận gộp tạm tính | Σ lợi nhuận gộp từng chuyến chưa hủy, theo ngày khởi hành từ mùng 1 đến hôm nay; kể cả chuyến chưa chốt |
 
 **Biểu đồ:**
 - **Biểu đồ đường 12 tháng:** Doanh thu & Lợi nhuận gộp

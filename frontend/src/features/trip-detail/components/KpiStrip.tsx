@@ -79,9 +79,9 @@ export function KpiStrip({
           </div>
 
           <div className="kpi-rail__cell">
-            <div className="kpi-label">
+            <div className="kpi-label" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">
               <span className="dot"><Tag size={12} /></span>
-              Lợi nhuận gộp
+              Lợi nhuận gộp tạm tính
             </div>
             <div className="kpi-value kpi-value--sm">
               <Money value={grossProfit} />
@@ -128,9 +128,9 @@ export function KpiStrip({
       </div>
 
       <div className="kpi accent">
-        <div className="kpi-label">
+        <div className="kpi-label" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">
           <span className="dot"><Tag size={13} /></span>
-          Lợi nhuận gộp
+          Lợi nhuận gộp tạm tính
         </div>
         <div className="kpi-value">
           <Money value={grossProfit} />
