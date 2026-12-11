@@ -120,3 +120,58 @@ describe('trip money columns share one VAT basis (kanban 101026203100)', () => {
     expect(revenueColumn?.header).toBe('Doanh thu (gồm VAT)');
   });
 });
+
+describe('trip gross-profit column — a loss is a figure, not an empty cell', () => {
+  // `moneyCell` prints "—" for anything that is not positive — right for road
+  // money, revenue and cost (never negative), wrong for a loss: the list showed
+  // "—" on every losing trip while the mobile card, the quick-edit card and the
+  // trip detail printed the negative amount.
+  const ownTrip = (revenue: string, totalCost: string, grossProfit: string) => ({
+    id: 8,
+    status: TripStatus.LOCKED,
+    departureDate: '2026-11-20',
+    carrierType: 'OWN',
+    revenue,
+    vatRate: '0',
+    customerCommission: '0',
+    totalCost,
+    grossProfit,
+  }) as TripDetail;
+
+  const mountGrossProfitCell = (trip: TripDetail) => {
+    const column = buildTripColumns(37).find((item) => item.id === 'grossProfit');
+    if (!column || typeof column.cell !== 'function') {
+      throw new Error('Missing grossProfit cell renderer');
+    }
+    return render(column.cell({ row: { original: trip } } as never)).container;
+  };
+
+  it.each([
+    // Loss amounts seen on the demo build's November 2026 list; revenue and
+    // cost are picked to add up to them.
+    { revenue: '8400000', totalCost: '11924889', grossProfit: '-3524889', printed: '-3.524.889 ₫' },
+    { revenue: '9000000', totalCost: '14376741', grossProfit: '-5376741', printed: '-5.376.741 ₫' },
+  ])('prints the loss $printed with a leading minus and exactly one ₫', ({ revenue, totalCost, grossProfit, printed }) => {
+    const cell = mountGrossProfitCell(ownTrip(revenue, totalCost, grossProfit));
+
+    expect(cell.textContent).toBe(printed);
+    expect(cell.querySelector('.money')?.className).toBe('money money-loss');
+    expect(cell.querySelector('.money-empty')).toBeNull();
+  });
+
+  it('keeps "—" for a zero profit, without the loss colour', () => {
+    const cell = mountGrossProfitCell(ownTrip('8400000', '8400000', '0'));
+
+    expect(cell.textContent).toBe('—');
+    expect(cell.querySelector('.money-empty')).toBeTruthy();
+    expect(cell.querySelector('.money-loss')).toBeNull();
+  });
+
+  it('keeps a profit as before: the amount, one ₫ and the margin line', () => {
+    const cell = mountGrossProfitCell(ownTrip('5000000', '2000000', '3000000'));
+
+    expect(cell.textContent).toBe('3.000.000 ₫Biên LN 60,0%');
+    expect(cell.querySelector('.money')?.className).toBe('money');
+    expect(cell.querySelectorAll('.money-unit')).toHaveLength(1);
+  });
+});

@@ -57,15 +57,31 @@ function isQuickEditable(trip: TripDetail): boolean {
   return trip.status !== TripStatus.LOCKED && trip.status !== TripStatus.CANCELED;
 }
 
-function moneyCell(value: number, extraClass = '') {
+/** Road money, revenue and cost never go negative: not positive = no figure. */
+function moneyCell(value: number) {
   return (
-    <div className={`${value > 0 ? 'money' : 'money-empty'}${extraClass ? ` ${extraClass}` : ''}`}>
+    <div className={value > 0 ? 'money' : 'money-empty'}>
       {value > 0 ? (
         <>
           {formatMoney(value)}
           <span className="money-unit"> ₫</span>
         </>
       ) : '—'}
+    </div>
+  );
+}
+
+/**
+ * "LN gộp tạm tính" is the one money column that goes negative. A loss is a
+ * figure to read, printed like the mobile card and the quick-edit card print
+ * it; only a zero profit reads as "—".
+ */
+function profitCell(value: number) {
+  if (value === 0) return <div className="money-empty">—</div>;
+  return (
+    <div className={`money${value < 0 ? ' money-loss' : ''}`}>
+      {formatMoney(value)}
+      <span className="money-unit"> ₫</span>
     </div>
   );
 }
@@ -577,7 +593,7 @@ export function buildTripColumns(
         const marginPct = getTripDisplayMarginPct(trip);
         return (
           <div className="trip-cost-cell">
-            {moneyCell(grossProfit, grossProfit < 0 ? 'money-loss' : '')}
+            {profitCell(grossProfit)}
             {grossProfit > 0 && marginPct !== null && (
               <div className="trip-cost-cell__ancillary" title="Trên doanh thu chưa VAT">
                 Biên LN {marginPct.toFixed(1).replace('.', ',')}%
