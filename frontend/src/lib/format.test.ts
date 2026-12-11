@@ -9,14 +9,17 @@ import { formatAmount, formatCurrency, moneyParts, parseAmount } from './format'
 // 1.200.000 đđ" on the shipment detail came from exactly this doubling, page
 // after page. The first guard listed its pages by hand and only knew the glued
 // `}₫` form, so two pages written later printed "19.000.000 ₫ ₫" with a space.
-// The guard now reads every page source from disk and tolerates the whitespace;
+// The guard now reads every source file under src/ and tolerates the whitespace;
 // the whole call is matched so a `{formatNumber(n)} ₫` sharing a line with an
-// unrelated formatCurrency call is not mistaken for it.
-const PAGES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../pages');
-const pageSources: Array<[string, string]> = readdirSync(PAGES_DIR)
+// unrelated formatCurrency call is not mistaken for it. It long listed pages/
+// one level deep only, so a component under features/ was never read and the
+// penalty mobile card shipped "900.000 ₫ ₫" with a line this very regex
+// matches — the hole was the scope, not the pattern.
+const SRC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const sourceFiles: Array<[string, string]> = readdirSync(SRC_DIR, { recursive: true, encoding: 'utf8' })
   .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
   .sort()
-  .map(name => [name, readFileSync(resolve(PAGES_DIR, name), 'utf8')]);
+  .map(name => [name.split('\\').join('/'), readFileSync(resolve(SRC_DIR, name), 'utf8')]);
 const DOUBLED_UNIT = /formatCurrency\([^{}]*\)\}[ \t]*₫/;
 
 describe('money unit sweep — no doubled ₫ after formatCurrency', () => {
@@ -29,10 +32,25 @@ describe('money unit sweep — no doubled ₫ after formatCurrency', () => {
     expect(formatCurrency(amount)).toBe(expected);
   });
 
-  it('no page source appends a literal ₫ after a formatCurrency call', () => {
-    const offenders = pageSources
+  it.each([
+    ['glued JSX text', '{formatCurrency(n)}₫'],
+    ['spaced JSX text', '{formatCurrency(n)} ₫'],
+    ['template literal', '`${formatCurrency(n)} ₫`'],
+  ])('flags a literal ₫ appended after a formatCurrency call (%s)', (_, source) => {
+    expect(DOUBLED_UNIT.test(source)).toBe(true);
+  });
+
+  it('sweeps component files under features/, not only pages/', () => {
+    expect(sourceFiles.some(([name]) => name.startsWith('features/'))).toBe(true);
+  });
+
+  it('no source under src/ appends a literal ₫ after a formatCurrency call', () => {
+    const offenders = sourceFiles
       .filter(([, src]) => DOUBLED_UNIT.test(src))
-      .map(([name]) => name);
+      .map(([name, src]) => {
+        const line = src.split('\n').findIndex(text => DOUBLED_UNIT.test(text));
+        return line < 0 ? name : `${name}:${line + 1}`;
+      });
     expect(offenders).toEqual([]);
   });
 });

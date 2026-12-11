@@ -267,7 +267,8 @@ export function PenaltyTable({
                     <div className="mm">
                       <span className="lab">Phạt YTD</span>
                       <span className={d.fineYTD > 0 ? 'val danger' : 'val empty'}>
-                        {d.fineYTD > 0 ? `${formatCurrency(d.fineYTD)} ₫` : '—'}
+                        {/* formatCurrency already appends the ₫ unit — one only. */}
+                        {d.fineYTD > 0 ? formatCurrency(d.fineYTD) : '—'}
                       </span>
                     </div>
                   </div>
