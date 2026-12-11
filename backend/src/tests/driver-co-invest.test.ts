@@ -174,7 +174,7 @@ describe('liên kết tài khoản ↔ dòng góp vốn (loại tài khoản lá
 
     // Restore the full link set for the scoping suites below.
     await updateUser(ids.coUserId, { truckCapRowIds: [ids.capA1, ids.capA2] }, 0);
-    rows = await db.select({ id: s.truckCapTable.id }).from(s.truckCapTable)
+    rows = await db.select({ id: s.truckCapTable.id, userId: s.truckCapTable.userId }).from(s.truckCapTable)
       .where(eq(s.truckCapTable.userId, ids.coUserId));
     assert.equal(rows.length, 2);
   });
