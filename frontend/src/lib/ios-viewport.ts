@@ -80,11 +80,20 @@ export function installIosStandaloneViewportFix(): void {
   if (typeof window === 'undefined') return;
   applyIosStandaloneViewport();
 
+  // navigator.standalone can read undefined for the first few dozen ms after
+  // an iOS home-screen launch (SIL-1537 finding) — without a re-check the
+  // flag would never set and the standalone rules never apply. These light
+  // retries close that gap at no real cost.
+  for (const delay of [50, 250, 1_000]) {
+    window.setTimeout(applyIosStandaloneViewport, delay);
+  }
+
   const vv = window.visualViewport;
   window.addEventListener('load', applyIosStandaloneViewport, { once: true });
   window.addEventListener('resize', applyIosStandaloneViewport);
   // bfcache restore and iOS app-switcher resume both surface as pageshow.
   window.addEventListener('pageshow', applyIosStandaloneViewport);
+  window.addEventListener('focus', applyIosStandaloneViewport);
   document.addEventListener('visibilitychange', applyIosStandaloneViewport);
   vv?.addEventListener('resize', applyIosStandaloneViewport);
   // Display-mode flips (desktop-PWA install, devtools emulation).

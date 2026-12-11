@@ -32,6 +32,9 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* Canvas sync (iOS bottom-gap recipe): the wrapper paints the same page
+     token as html/body/#root so no seam can read as a different tone. */
+  background: var(--bg);
   transition: grid-template-columns 240ms var(--ease);
 }
 
@@ -44,18 +47,20 @@
    real bottom edge and the system canvas peeked through as a gray strip.
    Progressive chain per rule: vh → dvh → lvh (large viewport = full screen,
    the stable unit in standalone) → --app-height (JS-measured last resort,
-   falls back to lvh when unset). The row track follows the shell so
-   .app-main cannot stop short of it. */
-html.ios-standalone .app {
+   falls back to lvh when unset). height goes auto so min-height and the row
+   track own the size (SIL-1537 pattern): .app-main stretches to the track
+   instead of re-imposing a viewport height that could re-shorten the scroll
+   area. The .is-driver variant beats bottom-nav.css's driver rules.
+   Belt-and-braces: the @media block repeats the same growth for engines that
+   honor (display-mode: standalone) even when the JS flag did not set. */
+html.ios-standalone .app,
+html.ios-standalone .app.is-driver {
   box-sizing: border-box;
+  height: auto;
   min-height: 100vh;
   min-height: 100dvh;
   min-height: 100lvh;
   min-height: var(--app-height, 100lvh);
-  height: 100vh;
-  height: 100dvh;
-  height: 100lvh;
-  height: var(--app-height, 100lvh);
   grid-template-rows: 100vh;
   grid-template-rows: 100dvh;
   grid-template-rows: 100lvh;
@@ -63,10 +68,27 @@ html.ios-standalone .app {
 }
 
 html.ios-standalone .app-main {
-  height: 100vh;
-  height: 100dvh;
-  height: 100lvh;
-  height: var(--app-height, 100lvh);
+  height: auto;
+}
+
+@media all and (display-mode: standalone) {
+  .app,
+  .app.is-driver {
+    box-sizing: border-box;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    min-height: 100lvh;
+    min-height: var(--app-height, 100lvh);
+    grid-template-rows: 100vh;
+    grid-template-rows: 100dvh;
+    grid-template-rows: 100lvh;
+    grid-template-rows: var(--app-height, 100lvh);
+  }
+
+  .app-main {
+    height: auto;
+  }
 }
 
 /* Desktop sidebar toggle (1024px and above) */

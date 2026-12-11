@@ -79,6 +79,22 @@ html.ios-standalone .ios-safe-strip {
   pointer-events: none;
 }
 
+/* Belt-and-braces (recipe: strip under @media (display-mode: standalone)):
+   engines that honor the media query get the strip even if the JS flag did
+   not set. Same declarations as above — keep the two forms in sync. */
+@media all and (display-mode: standalone) {
+  .ios-safe-strip {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: env(safe-area-inset-bottom, 0px);
+    background: var(--bg);
+    z-index: calc(var(--z-sticky, 100) - 10);
+    pointer-events: none;
+  }
+}
+
 /* Product-wide flat-surface contract.
    The app deliberately renders hierarchy with the surface ladder, borders and
    spacing — never with elevation. Removing this block re-enables ~58
