@@ -1,29 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatAmount, formatCurrency, moneyParts, parseAmount } from './format';
 
-// Every `formatCurrency(...)}₫` call site renders the unit twice — the helper
-// already returns "1.200.000 ₫". The QA-reported "Thu 0 đđ" / "Chi 1.200.000
-// đđ" on the shipment detail came from exactly this doubling, page after page.
-// The guard reads the two heaviest money surfaces from disk and fails the
-// moment a literal ₫ reappears after a formatter call.
-const LIB_DIR = dirname(fileURLToPath(import.meta.url));
-const sweepTargets: Array<[string, string]> = (
-  [
-    'ShipmentDetailPage.tsx',
-    'SoaPage.tsx',
-  ] as const
-).map(name => [name, readFileSync(resolve(LIB_DIR, '../pages', name), 'utf8')]);
+// Every `formatCurrency(...)` followed by a literal ₫ renders the unit twice —
+// the helper already returns "1.200.000 ₫". The QA-reported "Thu 0 đđ" / "Chi
+// 1.200.000 đđ" on the shipment detail came from exactly this doubling, page
+// after page. The first guard listed its pages by hand and only knew the glued
+// `}₫` form, so two pages written later printed "19.000.000 ₫ ₫" with a space.
+// The guard now reads every page source from disk and tolerates the whitespace;
+// the whole call is matched so a `{formatNumber(n)} ₫` sharing a line with an
+// unrelated formatCurrency call is not mistaken for it.
+const PAGES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../pages');
+const pageSources: Array<[string, string]> = readdirSync(PAGES_DIR)
+  .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+  .sort()
+  .map(name => [name, readFileSync(resolve(PAGES_DIR, name), 'utf8')]);
+const DOUBLED_UNIT = /formatCurrency\([^{}]*\)\}[ \t]*₫/;
 
 describe('money unit sweep — no doubled ₫ after formatCurrency', () => {
-  it('renders exactly one unit per amount', () => {
-    expect(formatCurrency(1200000)).toBe('1.200.000 ₫');
+  it.each([
+    [1200000, '1.200.000 ₫'],
+    ['19000000', '19.000.000 ₫'],
+    [0, '0 ₫'],
+    [null, '— ₫'],
+  ])('renders exactly one unit per amount (%s → %s)', (amount, expected) => {
+    expect(formatCurrency(amount)).toBe(expected);
   });
 
-  it.each(sweepTargets)('%s never appends a literal ₫ after a formatter call', (_label, src) => {
-    expect(src.match(/\}₫/g) ?? []).toEqual([]);
+  it('no page source appends a literal ₫ after a formatCurrency call', () => {
+    const offenders = pageSources
+      .filter(([, src]) => DOUBLED_UNIT.test(src))
+      .map(([name]) => name);
+    expect(offenders).toEqual([]);
   });
 });
 

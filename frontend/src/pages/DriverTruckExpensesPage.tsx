@@ -115,7 +115,7 @@ export default function DriverTruckExpensesPage() {
               )}
               <div className="dci-card__money">
                 <span className="dci-card__money-label">Số tiền</span>
-                <span className="dci-card__money-value">{formatCurrency(row.amount)} ₫</span>
+                <span className="dci-card__money-value">{formatCurrency(row.amount)}</span>
               </div>
             </div>
           ))}

@@ -114,9 +114,9 @@ export default function DriverTruckRatesPage() {
                 </div>
                 <div className="dci-card__money">
                   <span className="dci-card__money-label">Cước (chưa VAT)</span>
-                  <span className="dci-card__money-value">{formatCurrency(basis.freightExVat)} ₫</span>
+                  <span className="dci-card__money-value">{formatCurrency(basis.freightExVat)}</span>
                   {basis.vatAmount > 0 && (
-                    <span className="dci-card__money-memo">gồm VAT: {formatCurrency(basis.contract)} ₫</span>
+                    <span className="dci-card__money-memo">gồm VAT: {formatCurrency(basis.contract)}</span>
                   )}
                 </div>
               </div>
