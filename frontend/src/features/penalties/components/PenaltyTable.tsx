@@ -8,7 +8,7 @@ import { formatCurrency, formatDate } from '../../../lib/format';
 import { downloadCSV } from '../../../lib/csv';
 import type { Truck } from '@tingting/shared';
 import { useSalaryPeriod } from '../../../hooks/useQueries';
-import { getSeverity, getSeverityLabel, getViolationGrade, getGradeClass, formatTenure, computeStreak } from '../utils';
+import { getSeverity, getSeverityLabel, getViolationGrade, getGradeClass, formatTenure, computeStreak, getActivePenalties } from '../utils';
 import { resolveEmptyIllustration } from '../../../lib/emptyIllustrations';
 import { PenaltySeverityIcon } from './penalty-severity-icon';
 import type { PenaltyTableProps } from './penalty-table-types';
@@ -41,7 +41,12 @@ export function PenaltyTable({
   const now = new Date();
   const monthLabel = `${String(selMonth).padStart(2, '0')}/${String(selYear).slice(-2)}`;
 
-  const monthPenalties = penalties.filter(p => {
+  // A canceled record is void. Every figure on this screen — month totals,
+  // the previous-month comparison, YTD, each driver's card and streak — reads
+  // activePenalties; only the log below still lists canceled records.
+  const activePenalties = getActivePenalties(penalties);
+
+  const monthPenalties = activePenalties.filter(p => {
     if (!salaryPeriod) return false;
     const d = p.date || '';
     return d >= salaryPeriod.start && d <= salaryPeriod.end;
@@ -50,7 +55,7 @@ export function PenaltyTable({
   const incidentCount = monthPenalties.length;
 
   const prevMonthCount = prevSalaryPeriod
-    ? penalties.filter(p => {
+    ? activePenalties.filter(p => {
         const d = p.date || '';
         return d >= prevSalaryPeriod.start && d <= prevSalaryPeriod.end;
       }).length
@@ -60,7 +65,7 @@ export function PenaltyTable({
     : incidentCount === 0 ? 'Tháng an toàn' : '';
 
   const yearStart = `${now.getFullYear()}-01-01`;
-  const ytdPenalties = penalties.filter(p => p.date >= yearStart);
+  const ytdPenalties = activePenalties.filter(p => p.date >= yearStart);
   const ytdTotal = ytdPenalties.reduce((s, p) => s + parseFloat(p.amount), 0);
 
   const cutoffDate = new Date();
@@ -71,8 +76,8 @@ export function PenaltyTable({
   const cutoffStr = cutoffDate.toISOString().slice(0, 10);
 
   const driverDetails = drivers.map(d => {
-    const streakDays = computeStreak(d.id, penalties, d.createdAt);
-    const driverPenalties = penalties.filter(p => p.driverId === d.id && p.date >= cutoffStr);
+    const streakDays = computeStreak(d.id, activePenalties, d.createdAt);
+    const driverPenalties = activePenalties.filter(p => p.driverId === d.id && p.date >= cutoffStr);
     const violationsInPeriod = driverPenalties.length;
     const driverYTD = ytdPenalties.filter(p => p.driverId === d.id);
     const fineYTD = driverYTD.reduce((s, p) => s + parseFloat(p.amount), 0);

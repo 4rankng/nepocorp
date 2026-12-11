@@ -1,3 +1,4 @@
+import { PenaltyStatus } from '@tingting/shared';
 import type { PenaltyRow } from '../../hooks/usePenalties';
 
 export type Severity = 'light' | 'med' | 'heavy' | 'critical';
@@ -38,8 +39,18 @@ export function formatTenure(createdAt: string): string {
   return `${months} tháng`;
 }
 
+/**
+ * Records still in force — the single source for every statistic about
+ * penalties (incident counts, amounts, grades, safety streaks). A canceled
+ * record is void and must not reach any of them. Lists are not statistics:
+ * a discipline log still shows the canceled record.
+ */
+export function getActivePenalties(penalties: PenaltyRow[]): PenaltyRow[] {
+  return penalties.filter(p => p.status === PenaltyStatus.ACTIVE);
+}
+
 export function computeStreak(driverId: number, penalties: PenaltyRow[], createdAt: string): number {
-  const driverPenalties = penalties
+  const driverPenalties = getActivePenalties(penalties)
     .filter(p => p.driverId === driverId && p.date)
     .sort((a, b) => b.date.localeCompare(a.date));
   if (driverPenalties.length === 0) {
