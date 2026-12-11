@@ -1,0 +1,124 @@
+/* ============================================================================
+   Lái xe chung xe — "Giá cước" + "Chi phí" cards (DriverTruckRatesPage /
+   DriverTruckExpensesPage). Same card shell language as DriverTripsPage's
+   .driver-trip-card (panel + fade-up), without the link/strip affordances —
+   these are read-only money rows, not navigation targets.
+   ========================================================================== */
+
+.dci-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dci-center {
+  padding: 32px;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.dci-center p {
+  margin-top: 8px;
+}
+
+.dci-danger-icon {
+  color: var(--danger);
+  opacity: 0.7;
+}
+
+.dci-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dci-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+}
+
+.dci-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dci-card__title {
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  color: var(--fg-1);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.dci-card__status {
+  flex-shrink: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dci-card__status--paid {
+  color: var(--success);
+}
+
+.dci-card__status--unpaid {
+  color: var(--warn);
+}
+
+.dci-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+}
+
+.dci-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dci-card__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.dci-card__note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dci-card__money {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.dci-card__money-label {
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+}
+
+.dci-card__money-value {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-1);
+}
+
+.dci-card__money-memo {
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+}

@@ -1,6 +1,7 @@
 import { api } from '../lib/api';
 import { toQuery } from '../lib/http/query';
 import { AUTH } from '@tingting/shared';
+import type { CapLinkGroup } from '@tingting/shared';
 import type { UserRow } from '../features/users/utils';
 
 /** Paginated /users envelope — KPI counts aggregate over the unfiltered visibility set. */
@@ -36,6 +37,11 @@ export const userClient = {
 
   getUser: async (id: number) => {
     return api.get<UserRow>(AUTH.USER(id));
+  },
+
+  /** Lái xe chung xe — linkable contribution groups for the user form. */
+  getCapLinkOptions: async () => {
+    return api.get<{ items: CapLinkGroup[] }>(AUTH.CAP_LINK_OPTIONS);
   },
 
   /**

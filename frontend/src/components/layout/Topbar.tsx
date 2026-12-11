@@ -152,7 +152,7 @@ function Topbar({
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const roleItems = React.useMemo(() => getSearchItems(user.role), [user.role]);
+  const roleItems = React.useMemo(() => getSearchItems(user.role, { isSharedDriver: user.isSharedDriver }), [user.role, user.isSharedDriver]);
   const matchedItems = React.useMemo(() => filterItems(roleItems, searchQuery), [roleItems, searchQuery]);
   // The field advertises "⌘ K" but nothing opened it, and an empty query listed
   // nothing — so opening the palette showed a blank panel (kanban 101026101510).

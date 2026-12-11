@@ -11,6 +11,10 @@ function driverPayload(data: CreateData | EditData) {
     baseSalary: data.baseSalary !== undefined && data.baseSalary !== '' ? data.baseSalary : undefined,
     socialInsurance: data.socialInsurance !== undefined && data.socialInsurance !== '' ? data.socialInsurance : undefined,
     assignedTruckId: data.assignedTruckId ?? null,
+    // Lái xe chung xe — REPLACE set of linked contribution rows. `undefined`
+    // (field untouched) drops the key so the server leaves the links alone;
+    // `[]` is a deliberate unlink-everything.
+    truckCapRowIds: data.truckCapRowIds,
   } : {};
 }
 

@@ -68,6 +68,8 @@ export const qk = {
     users: ['users'],
     /** Paged/filtered users list — page params are part of the key. */
     usersList: (params: unknown) => ['users', params] as const,
+    /** Lái xe chung xe — linkable truck_cap_table groups for the user form. */
+    capLinkOptions: ['users', 'cap-link-options'] as const,
     ports: ['ports'],
     portsCatalog: ['ports-catalog'],
     tirePositions: ['tire-positions'],
@@ -195,6 +197,12 @@ export const qk = {
       ['driver-penalties', userId, params] as const,
     /** N5 / B4: the driver's truck compliance/service reminders. */
     vehicleAlerts: (userId: number | null) => ['driver-vehicle-alerts', userId] as const,
+    /** Lái xe chung xe — co-invested trucks + their scoped rates/expenses. */
+    coInvestments: (userId: number | null) => ['driver-co-investments', userId] as const,
+    truckRates: (userId: number | null, truckId: number | undefined) =>
+      ['driver-truck-rates', userId, truckId ?? null] as const,
+    truckExpenses: (userId: number | null, truckId: number | undefined) =>
+      ['driver-truck-expenses', userId, truckId ?? null] as const,
   },
 
   /* ── Forwarder portal ──────────────────────────────────────────────── */

@@ -1,4 +1,5 @@
 import { Role, ROLE_LABELS } from '@tingting/shared';
+import type { UserCapLink } from '@tingting/shared';
 
 export interface UserRow {
   id: number;
@@ -14,6 +15,9 @@ export interface UserRow {
   assignedTruckId: number | null;
   baseSalary: string | null;
   socialInsurance: string | null;
+  // Lái xe chung xe — linked truck_cap_table rows ("dòng góp vốn"). Non-empty
+  // marks the account as a co-investor driver (extra Giá cước / Chi phí views).
+  capLinks?: UserCapLink[];
 }
 
 export interface EditData {
@@ -28,6 +32,8 @@ export interface EditData {
   baseSalary?: string;
   socialInsurance?: string;
   assignedTruckId?: number | null;
+  /** Lái xe chung xe — REPLACE set of linked contribution rows (DRIVER only). */
+  truckCapRowIds?: number[];
 }
 
 export interface CreateData {
@@ -41,6 +47,8 @@ export interface CreateData {
   baseSalary?: string;
   socialInsurance?: string;
   assignedTruckId?: number | null;
+  /** Lái xe chung xe — contribution rows to link (DRIVER only). */
+  truckCapRowIds?: number[];
 }
 
 export const ROLE_PILL: Record<Role, { cls: string; label: string }> = {
@@ -51,6 +59,12 @@ export const ROLE_PILL: Record<Role, { cls: string; label: string }> = {
   [Role.FORWARDER]:  { cls: 'pill pill--info',    label: 'Giao nhận' },
   [Role.DISPATCHER]: { cls: 'pill pill--neutral', label: 'Điều xe' },
 };
+
+/**
+ * Lái xe chung xe — secondary pill shown beside the role pill on DRIVER rows
+ * with linked contribution rows (the account type is the link set).
+ */
+export const SHARED_DRIVER_PILL = { cls: 'pill pill--info', label: 'Lái xe chung xe' };
 
 export type FilterKey = 'all' | Role;
 

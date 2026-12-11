@@ -688,11 +688,18 @@ export const truckCapTable = pgTable('truck_cap_table', {
   // participant by %). TEXT + CHECK (not a pgEnum) to avoid enum-migration
   // hassle and the name collision with the user-role pgEnum.
   role: text('role').notNull().default('INVESTOR'),
+  // Lái xe chung xe — the login account this contribution row belongs to
+  // (user.fullName ↔ partnerName is only a linking hint; THIS is the link).
+  // A DRIVER account with ≥1 linked row may read that truck's freight rates
+  // and expenses (driver-co-invest.service.ts). Nullable = ordinary partner
+  // with no login. One row links to at most one account.
+  userId: integer('user_id').references(() => users.id),
   effectiveDate: date('effective_date').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (table) => [
   index('truck_cap_table_truck_effective_idx').on(table.truckId, table.effectiveDate),
+  index('truck_cap_table_user_idx').on(table.userId),
   check('truck_cap_role_check', sql`${table.role} IN ('INVESTOR', 'DRIVER')`),
 ]);
 

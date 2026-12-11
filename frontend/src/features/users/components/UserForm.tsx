@@ -6,9 +6,10 @@ import {
 import { Drawer, Btn, FormGroup } from '../../../components/UI';
 import { ROLE_LABELS, assignableRoles } from '../utils';
 import { Role } from '@tingting/shared';
-import type { Truck } from '@tingting/shared';
+import type { CapLinkGroup, Truck } from '@tingting/shared';
 import type { UserRow, CreateData, EditData } from '../utils';
 import { useAuth } from '../../../hooks/useAuth';
+import { CapLinksField, type CapLinksChange } from './CapLinksField';
 
 // ── Icon Input ─────────────────────────────────────────────────────────────
 
@@ -118,13 +119,15 @@ interface EditPanelProps {
   saving: boolean;
   error: string | null;
   truckList: Truck[];
+  /** Lái xe chung xe — linkable contribution groups (empty list = nothing to link). */
+  capGroups?: CapLinkGroup[];
   /** Accountant scope: lock role/credentials, only driver + contact fields editable. */
   canEditDriversOnly?: boolean;
   onClose: () => void;
   onSave: (id: number, data: EditData) => Promise<boolean | void>;
 }
 
-export function EditPanel({ isOpen, user, isMe, saving, error, truckList, canEditDriversOnly, onClose, onSave }: EditPanelProps) {
+export function EditPanel({ isOpen, user, isMe, saving, error, truckList, capGroups, canEditDriversOnly, onClose, onSave }: EditPanelProps) {
   const { user: viewer } = useAuth();
   const viewerRole = viewer?.role;
   const [fullName, setFullName] = useState(user.fullName ?? '');
@@ -133,6 +136,10 @@ export function EditPanel({ isOpen, user, isMe, saving, error, truckList, canEdi
   const [phone, setPhone]       = useState(user.phone ?? '');
   const [role, setRole]         = useState<Role>(user.role);
   const [status, setStatus]     = useState(user.status);
+  // Lái xe chung xe — undefined until the field is touched, so an untouched
+  // save omits truckCapRowIds and keeps the existing links (replace-on-write).
+  const [capState, setCapState] = useState<CapLinksChange | undefined>(undefined);
+  const [capError, setCapError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [showPw, setShowPw]     = useState(false);
   const [baseSalary, setBaseSalary]           = useState(user.baseSalary ?? '');
@@ -164,11 +171,16 @@ export function EditPanel({ isOpen, user, isMe, saving, error, truckList, canEdi
   const pwError = password.length > 0 && !pwValid;
 
   const handleSubmit = async () => {
+    if (capState?.shared && capState.rowIds.length === 0) {
+      setCapError('Hãy chọn dòng góp vốn hoặc chuyển về "Lái xe thường".');
+      return;
+    }
     const payload: EditData = { fullName, username, email, phone, role, status, password };
     if (role === Role.DRIVER) {
       payload.baseSalary = baseSalary;
       payload.socialInsurance = socialInsurance;
       payload.assignedTruckId = assignedTruckId;
+      if (capState && !canEditDriversOnly) payload.truckCapRowIds = capState.rowIds;
     }
     const ok = await onSave(user.id, payload);
     if (ok) onClose();
@@ -276,12 +288,26 @@ export function EditPanel({ isOpen, user, isMe, saving, error, truckList, canEdi
 
       {/* Driver profile fields (only for DRIVER role) */}
       {role === Role.DRIVER && (
-        <DriverFields
-          baseSalary={baseSalary} setBaseSalary={setBaseSalary}
-          socialInsurance={socialInsurance} setSocialInsurance={setSocialInsurance}
-          assignedTruckId={assignedTruckId} setAssignedTruckId={setAssignedTruckId}
-          truckList={truckList}
-        />
+        <>
+          <DriverFields
+            baseSalary={baseSalary} setBaseSalary={setBaseSalary}
+            socialInsurance={socialInsurance} setSocialInsurance={setSocialInsurance}
+            assignedTruckId={assignedTruckId} setAssignedTruckId={setAssignedTruckId}
+            truckList={truckList}
+          />
+          {/* Lái xe chung xe links are an admin/manager decision — the
+              accountant's driver-only edit scope hides the field entirely. */}
+          {!canEditDriversOnly && (
+            <CapLinksField
+              fullName={fullName}
+              initialRowIds={user.capLinks?.map(l => l.id)}
+              groups={capGroups ?? []}
+              currentUserId={user.id}
+              onChange={(value) => { setCapError(null); setCapState(value); }}
+              error={capError}
+            />
+          )}
+        </>
       )}
 
       {/* Password — hidden for accountants (they cannot reset credentials) */}
@@ -327,11 +353,13 @@ interface AddPanelProps {
   saving: boolean;
   error: string | null;
   truckList: Truck[];
+  /** Lái xe chung xe — linkable contribution groups (empty list = nothing to link). */
+  capGroups?: CapLinkGroup[];
   onClose: () => void;
   onSave: (data: CreateData) => Promise<boolean | void>;
 }
 
-export function AddPanel({ isOpen, saving, error, truckList, onClose, onSave }: AddPanelProps) {
+export function AddPanel({ isOpen, saving, error, truckList, capGroups, onClose, onSave }: AddPanelProps) {
   const { user: viewer } = useAuth();
   const viewerRole = viewer?.role;
   const [fullName, setFullName] = useState('');
@@ -343,6 +371,9 @@ export function AddPanel({ isOpen, saving, error, truckList, onClose, onSave }: 
   // only once DRIVER is picked (kanban 091026134710).
   const [role, setRole]         = useState<Role | ''>('');
   const [roleTouched, setRoleTouched] = useState(false);
+  // Lái xe chung xe — undefined until the field is touched (see EditPanel).
+  const [capState, setCapState] = useState<CapLinksChange | undefined>(undefined);
+  const [capError, setCapError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [showPw, setShowPw]     = useState(false);
   const [baseSalary, setBaseSalary]           = useState('');
@@ -411,6 +442,10 @@ export function AddPanel({ isOpen, saving, error, truckList, onClose, onSave }: 
 
   const handleSubmit = async () => {
     if (!role) { setRoleTouched(true); return; }
+    if (capState?.shared && capState.rowIds.length === 0) {
+      setCapError('Hãy chọn dòng góp vốn hoặc chuyển về "Lái xe thường".');
+      return;
+    }
     // The boxes are the source of truth: a browser/password-manager autofill can
     // put a value in the DOM without firing a React change event, so state may be
     // empty while the operator sees a filled field — and the gate then names a
@@ -445,6 +480,7 @@ export function AddPanel({ isOpen, saving, error, truckList, onClose, onSave }: 
       payload.baseSalary = baseSalary;
       payload.socialInsurance = socialInsurance;
       payload.assignedTruckId = assignedTruckId;
+      if (capState) payload.truckCapRowIds = capState.rowIds;
     }
     const ok = await onSave(payload);
     if (ok) onClose();
@@ -587,12 +623,20 @@ export function AddPanel({ isOpen, saving, error, truckList, onClose, onSave }: 
 
       {/* Driver profile fields (only for DRIVER role) */}
       {role === Role.DRIVER && (
-        <DriverFields
-          baseSalary={baseSalary} setBaseSalary={setBaseSalary}
-          socialInsurance={socialInsurance} setSocialInsurance={setSocialInsurance}
-          assignedTruckId={assignedTruckId} setAssignedTruckId={setAssignedTruckId}
-          truckList={truckList}
-        />
+        <>
+          <DriverFields
+            baseSalary={baseSalary} setBaseSalary={setBaseSalary}
+            socialInsurance={socialInsurance} setSocialInsurance={setSocialInsurance}
+            assignedTruckId={assignedTruckId} setAssignedTruckId={setAssignedTruckId}
+            truckList={truckList}
+          />
+          <CapLinksField
+            fullName={fullName}
+            groups={capGroups ?? []}
+            onChange={(value) => { setCapError(null); setCapState(value); }}
+            error={capError}
+          />
+        </>
       )}
     </Drawer>
   );

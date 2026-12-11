@@ -15,6 +15,8 @@ export interface AuthUser {
   role: Role;
   fullName?: string;
   capabilities?: string[];
+  /** Lái xe chung xe — DRIVER with linked truck_cap_table rows: extra read-only Giá cước / Chi phí screens. */
+  isSharedDriver?: boolean;
   /** Assistant (bot) enabled for this deployment (BOT_ENABLE). Launcher hides when false. */
   botEnabled?: boolean;
 }

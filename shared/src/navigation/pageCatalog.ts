@@ -431,6 +431,18 @@ export const PAGE_CATALOG = {
     title: 'Kỷ luật',
     path: '/my-penalties',
   },
+  // Lái xe chung xe — read-only screens of the trucks this account co-invests
+  // in (freight rates of their trips + their recorded expenses). No `agent`
+  // meta: like the rest of the driver portal, the AI assistant must not
+  // navigate money screens. RBAC: App.tsx sharedDriverOnly + link-scoped APIs.
+  myTruckRates: {
+    title: 'Giá cước',
+    path: '/my-truck-rates',
+  },
+  myTruckExpenses: {
+    title: 'Chi phí',
+    path: '/my-truck-expenses',
+  },
 
   /* ── Forwarder portal ──────────────────────────────────────────────── */
 

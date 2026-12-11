@@ -43,6 +43,8 @@ export interface TopbarProps {
     role: Role;
     fullName?: string;
     username: string | null;
+    /** Lái xe chung xe — palette shows the two co-investor screens only then. */
+    isSharedDriver?: boolean;
   };
   isDriver: boolean;
   sidebarOpen: boolean;

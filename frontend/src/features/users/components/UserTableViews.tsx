@@ -1,7 +1,7 @@
 import { Users, ShieldCheck, UserCog, KeyRound, Trash2, Loader2, Mail, Phone, UserX, MoreVertical, ArrowUpDown, ArrowUp, ArrowDown, Truck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatDate } from '../../../lib/format';
-import { Role, ROLE_PILL } from '../utils';
+import { Role, ROLE_PILL, SHARED_DRIVER_PILL } from '../utils';
 import type { UserRow } from '../utils';
 import { StatusStrip } from '../../../components/shared/StatusStrip';
 import { resolveEmptyIllustration } from '../../../lib/emptyIllustrations';
@@ -169,7 +169,12 @@ export function DesktopTable({
                       {!u.email && !u.phone && <span style={{ color: 'var(--ink-3)' }}>—</span>}
                     </div>
                   </td>
-                  <td><span className={pill.cls}><span className="dot" />{pill.label}</span></td>
+                  <td>
+                    <span className={pill.cls}><span className="dot" />{pill.label}</span>
+                    {(u.capLinks?.length ?? 0) > 0 && (
+                      <span className={SHARED_DRIVER_PILL.cls} style={{ marginLeft: 6 }}>{SHARED_DRIVER_PILL.label}</span>
+                    )}
+                  </td>
                   <td>
                     {plate
                       ? <span className="user-truck-plate">{plate}</span>
@@ -281,6 +286,9 @@ export function MobileCardList({ filtered, canManage, canDelete, isAdminViewer =
                   <div className="users-mobile-card__identity-meta">
                     {u.username && <span className="users-mobile-card__handle">@{u.username}</span>}
                     <span className={`users-mobile-card__role ${pill.cls}`}><span className="dot" />{pill.label}</span>
+                    {(u.capLinks?.length ?? 0) > 0 && (
+                      <span className={`users-mobile-card__role ${SHARED_DRIVER_PILL.cls}`}>{SHARED_DRIVER_PILL.label}</span>
+                    )}
                   </div>
                 </div>
 

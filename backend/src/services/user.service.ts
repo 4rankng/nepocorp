@@ -12,8 +12,10 @@ import { db } from '../db';
 import { users, drivers } from '../db/schema';
 import { eq, isNull, sql, or, and, ne, ilike, asc, desc, type SQL } from 'drizzle-orm';
 import { Role } from '@tingting/shared';
+import type { UserCapLink } from '@tingting/shared';
 import { ApiError } from '../errors';
 import { getEnforcer } from '../casbin/enforcer';
+import { applyCapLinks, getCapLinksByUserIds, hasCoInvestments } from './truck-cap-link.service';
 
 export const USER_FIELDS = {
   id: users.id, username: users.username, email: users.email, phone: users.phone,
@@ -35,12 +37,24 @@ export const USER_WITH_DRIVER_FIELDS = {
 /** Shared LEFT JOIN condition for linking a driver profile to a user. */
 const driverJoin = () => and(eq(drivers.userId, users.id), isNull(drivers.deletedAt));
 
-/** Select a user row with its optional driver profile, scoped by an optional extra where clause. */
+/** Select a user row with its optional driver profile, scoped by an extra where clause. */
 function selectUserWithDriver(q: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0], extraWhere?: SQL | undefined) {
   return q.select(USER_WITH_DRIVER_FIELDS)
     .from(users)
     .leftJoin(drivers, driverJoin())
     .where(extraWhere);
+}
+
+/**
+ * Attach each user row its linked contribution rows (lái xe chung xe).
+ * One batched query per call — the list page must not go N+1.
+ */
+async function withCapLinks<T extends { id: number }>(
+  q: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0],
+  rows: T[],
+): Promise<(T & { capLinks: UserCapLink[] })[]> {
+  const byUser = await getCapLinksByUserIds(q, rows.map(r => r.id));
+  return rows.map(r => ({ ...r, capLinks: byUser.get(r.id) ?? [] }));
 }
 
 /** Verify a user's current password. Throws on failure. */
@@ -159,7 +173,7 @@ export async function listUsers(requesterRole?: string, query: ListUsersQuery = 
     inactive: kpiRow?.inactive ?? 0,
   };
 
-  return { items, total: filteredRow?.count ?? 0, page, pageSize: limit, counts };
+  return { items: await withCapLinks(db, items), total: filteredRow?.count ?? 0, page, pageSize: limit, counts };
 }
 
 /**
@@ -220,7 +234,15 @@ export async function createUser(data: {
   baseSalary?: number;
   socialInsurance?: number;
   assignedTruckId?: number | null;
+  /** Lái xe chung xe — contribution rows to link (role DRIVER only). */
+  truckCapRowIds?: number[];
 }, actorUserId: number) {
+  // Linking rows is what MAKES an account "lái xe chung xe", so it only makes
+  // sense for the DRIVER role — refuse other roles loudly instead of storing
+  // links nobody can see.
+  if (data.truckCapRowIds !== undefined && data.role !== Role.DRIVER) {
+    throw new ApiError(400, 'Chỉ tài khoản lái xe mới được liên kết dòng góp vốn');
+  }
   const passwordHash = await bcrypt.hash(data.password, 10);
   return db.transaction(async (tx) => {
     // Only an ADMIN may hand out the ADMIN role — a MANAGER assigns strictly
@@ -256,9 +278,13 @@ export async function createUser(data: {
         assignedTruckId: data.assignedTruckId, status: data.status,
       }));
     }
+    if (data.truckCapRowIds !== undefined) {
+      await applyCapLinks(tx, created.id, data.truckCapRowIds);
+    }
     // Return the full row including driver profile for a complete API response.
     const [withDriver] = await selectUserWithDriver(tx, eq(users.id, created.id)).limit(1);
-    return withDriver;
+    const [withLinks] = await withCapLinks(tx, [withDriver]);
+    return withLinks;
   });
 }
 
@@ -307,6 +333,8 @@ export async function updateUser(id: number, data: {
   baseSalary?: number;
   socialInsurance?: number;
   assignedTruckId?: number | null;
+  /** Lái xe chung xe — REPLACE set of linked contribution rows (role DRIVER only). */
+  truckCapRowIds?: number[];
   /** If true, throws 403 when target user is not DRIVER — used for accountant scoping. */
   requireDriverTarget?: boolean;
 }, actorUserId: number) {
@@ -384,9 +412,18 @@ export async function updateUser(id: number, data: {
         .where(and(eq(drivers.userId, id), isNull(drivers.deletedAt)));
     }
 
+    // Lái xe chung xe links follow the same DRIVER-only rule as createUser.
+    if (data.truckCapRowIds !== undefined) {
+      if (effectiveRole !== Role.DRIVER) {
+        throw new ApiError(400, 'Chỉ tài khoản lái xe mới được liên kết dòng góp vốn');
+      }
+      await applyCapLinks(tx, id, data.truckCapRowIds);
+    }
+
     // Return the full row including driver profile for a complete API response.
     const [withDriver] = await selectUserWithDriver(tx, eq(users.id, id)).limit(1);
-    return withDriver;
+    const [withLinks] = await withCapLinks(tx, [withDriver]);
+    return withLinks;
   });
 }
 
@@ -419,12 +456,17 @@ export async function getUserProfile(userId: number) {
   const [user] = await db.select(USER_FIELDS).from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
 
+  // "Lái xe chung xe" = DRIVER account with ≥1 linked contribution row. The
+  // frontend hides the extra Giá cước / Chi phí screens on this flag; the data
+  // itself is scoped again server-side (driver-co-invest.service.ts).
+  const isSharedDriver = user.role === 'DRIVER' && await hasCoInvestments(userId);
+
   if (user.role === 'DRIVER') {
     const [driver] = await db.select().from(drivers)
       .where(and(eq(drivers.userId, user.id), isNull(drivers.deletedAt))).limit(1);
-    return { ...user, driver: driver || null };
+    return { ...user, isSharedDriver, driver: driver || null };
   }
-  return user;
+  return { ...user, isSharedDriver };
 }
 
 /** Update current user's profile (username, fullName, email, phone). Syncs name/phone to linked driver. */

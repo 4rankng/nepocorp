@@ -58,3 +58,36 @@ export function useDriverVehicleAlerts() {
     staleTime: 60 * 60 * 1000,
   });
 }
+
+// ─── Lái xe chung xe ─────────────────────────────────────────────────────────
+
+/** The account's co-invested trucks — the whole scope of the two extra screens. */
+export function useDriverCoInvestments() {
+  const userId = useDriverAccount();
+  return useQuery({
+    queryKey: qk.driver.coInvestments(userId),
+    queryFn: () => driverClient.getCoInvestments(),
+    enabled: userId !== null,
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
+/** Freight rates ("Giá cước") of one co-invested truck, or all of them. */
+export function useDriverTruckRates(truckId?: number) {
+  const userId = useDriverAccount();
+  return useQuery({
+    queryKey: qk.driver.truckRates(userId, truckId),
+    queryFn: () => driverClient.getTruckRates(truckId),
+    enabled: userId !== null,
+  });
+}
+
+/** Recorded expenses ("Chi phí") of one co-invested truck, or all of them. */
+export function useDriverTruckExpenses(truckId?: number) {
+  const userId = useDriverAccount();
+  return useQuery({
+    queryKey: qk.driver.truckExpenses(userId, truckId),
+    queryFn: () => driverClient.getTruckExpenses(truckId),
+    enabled: userId !== null,
+  });
+}

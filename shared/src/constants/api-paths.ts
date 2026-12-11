@@ -9,6 +9,8 @@ export const AUTH = {
   ME: '/auth/me',
   USERS: '/auth/users',
   USER: (id: number) => `/auth/users/${id}`,
+  /** Lái xe chung xe — linkable truck_cap_table groups for the user form. */
+  CAP_LINK_OPTIONS: '/auth/cap-link-options',
 } as const;
 
 // ─── Trips ─────────────────────────────────────────────────────────────────────
@@ -212,6 +214,11 @@ export const DRIVER = {
   EARNINGS: '/driver/me/earnings',
   PENALTIES: '/driver/me/penalties',
   VEHICLE_ALERTS: '/driver/me/vehicle-alerts',
+  // Lái xe chung xe — trucks the account co-invests in + their read-only
+  // freight rates ("Giá cước") and recorded expenses ("Chi phí").
+  CO_INVESTMENTS: '/driver/me/co-investments',
+  TRUCK_RATES: '/driver/me/truck-rates',
+  TRUCK_EXPENSES: '/driver/me/truck-expenses',
 } as const;
 
 // ─── Forwarder portal ───────────────────────────────────────────────────────────

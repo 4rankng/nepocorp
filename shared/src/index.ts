@@ -39,6 +39,7 @@ export type {
   Trip, TripLeg, TripDetail, TripInstruction, TripFuelAllocation,
   TripFuelAllocationInput, FuelPaymentMethod, LedgerEntry, Penalty,
   CapTableHistory, TruckCapEntry, Distribution, ManagementFee, AuditLog, Notification, PushSubscriptionPayload,
+  UserCapLink, CapLinkGroup, CoInvestedTruck, DriverTruckRateRow, DriverTruckExpenseRow,
   CreateTripRequest, TripLegInput, UpdateTripFiguresRequest,
   BulkUpdateTripFiguresRequest, BulkUpdateTripFiguresResponse,
   CreatePaymentRequest, CreatePenaltyRequest, CreateAdjustmentRequest,

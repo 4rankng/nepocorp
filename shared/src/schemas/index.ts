@@ -750,6 +750,9 @@ export const createUserSchema = z.object({
   baseSalary: nonNegNumeric.optional(),
   socialInsurance: nonNegNumeric.optional(),
   assignedTruckId: z.number().int().positive().nullable().optional(),
+  // Lái xe chung xe — truck_cap_table row ids ("dòng góp vốn") to link to this
+  // account. Only valid with role === DRIVER; the service refuses other roles.
+  truckCapRowIds: z.array(z.number().int().positive()).optional(),
 }).refine(data => data.username || data.email || data.phone, {
   message: 'Phải cung cấp ít nhất một trong: username, email, hoặc số điện thoại',
 });
@@ -767,6 +770,10 @@ export const updateUserSchema = z.object({
   baseSalary: nonNegNumeric.optional(),
   socialInsurance: nonNegNumeric.optional(),
   assignedTruckId: z.number().int().positive().nullable().optional(),
+  // Lái xe chung xe — REPLACE set of linked truck_cap_table row ids. Present
+  // (including []) replaces the account's links; omitted leaves them untouched.
+  // Only valid with role === DRIVER.
+  truckCapRowIds: z.array(z.number().int().positive()).optional(),
 });
 
 export const updateProfileSchema = z.object({

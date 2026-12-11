@@ -1,7 +1,7 @@
 import { api } from '../lib/api';
 import { toQuery } from '../lib/http/query';
 import { DRIVER } from '@tingting/shared';
-import type { PenaltyStatus, VehicleAlert } from '@tingting/shared';
+import type { CoInvestedTruck, DriverTruckExpenseRow, DriverTruckRateRow, PenaltyStatus, VehicleAlert } from '@tingting/shared';
 
 /** Driver trips list row (server-paginated). */
 export interface DriverTripRow {
@@ -85,5 +85,20 @@ export const driverClient = {
   /** N5 / B4 — overdue/due reminders for the driver's truck. */
   getVehicleAlerts: async () => {
     return api.get<{ items: VehicleAlert[] }>(DRIVER.VEHICLE_ALERTS);
+  },
+
+  /** Lái xe chung xe — the trucks this account co-invests in (its whole scope). */
+  getCoInvestments: async () => {
+    return api.get<{ items: CoInvestedTruck[] }>(DRIVER.CO_INVESTMENTS);
+  },
+
+  /** Freight rates of the co-invested trucks' trips (scoped server-side). */
+  getTruckRates: async (truckId?: number) => {
+    return api.get<{ items: DriverTruckRateRow[] }>(`${DRIVER.TRUCK_RATES}${toQuery({ truckId })}`);
+  },
+
+  /** Recorded expenses of the co-invested trucks (scoped server-side). */
+  getTruckExpenses: async (truckId?: number) => {
+    return api.get<{ items: DriverTruckExpenseRow[] }>(`${DRIVER.TRUCK_EXPENSES}${toQuery({ truckId })}`);
   },
 };

@@ -11,6 +11,8 @@ import {
   getDriverVehicleAlerts,
 } from '../services/driver.service';
 import { createTripContainer, listTripContainers, updateTripContainer, batchUpsertContainerSeals } from '../services/forwarder.service';
+import { getCoTruckRates, getCoTruckExpenses } from '../services/driver-co-invest.service';
+import { getCoInvestedTrucks } from '../services/truck-cap-link.service';
 import { deleteTripPhotosByType, type TripPhotoType } from './upload';
 import { tripContainerSchema, tripContainerPatchSchema, tripContainerSealBatchSchema } from '@tingting/shared';
 import { asyncHandler } from '../middleware/asyncHandler';
@@ -67,6 +69,38 @@ router.get('/penalties', asyncHandler(async (req: Request, res: Response) => {
   const dateTo = req.query.dateTo as string | undefined;
   const items = await getDriverPenalties(driver.id, dateFrom, dateTo);
   res.json({ items });
+}));
+
+// ─── Lái xe chung xe ─────────────────────────────────────────────────────────
+// The two extra read-only screens of a co-investor driver: freight rates of the
+// trips its trucks ran ("Giá cước") and the trucks' recorded expenses
+// ("Chi phí"). Mounted under driver_portal like the rest of the portal —
+// the entitlement itself is the truck_cap_table link set, resolved per request
+// from the caller's account (never from a query param). A plain DRIVER has an
+// empty scope: { items: [] } without a truckId, 404 with any truckId. A truck
+// outside the caller's scope answers 404, same ownership rule as trip detail.
+
+/** Optional ?truckId= query — 400 on a malformed value. */
+function parseTruckIdParam(req: Request): number | undefined {
+  const raw = req.query.truckId as string | undefined;
+  if (raw === undefined || raw === '') return undefined;
+  const truckId = parseInt(raw, 10);
+  if (!Number.isFinite(truckId) || truckId <= 0) {
+    throw new ApiError(400, 'truckId không hợp lệ');
+  }
+  return truckId;
+}
+
+router.get('/co-investments', asyncHandler(async (req: Request, res: Response) => {
+  res.json({ items: await getCoInvestedTrucks(getUser(req).userId) });
+}));
+
+router.get('/truck-rates', asyncHandler(async (req: Request, res: Response) => {
+  res.json(await getCoTruckRates(getUser(req).userId, parseTruckIdParam(req)));
+}));
+
+router.get('/truck-expenses', asyncHandler(async (req: Request, res: Response) => {
+  res.json(await getCoTruckExpenses(getUser(req).userId, parseTruckIdParam(req)));
 }));
 
 // List containers for the driver's own trip (ownership via getDriverTripDetail)

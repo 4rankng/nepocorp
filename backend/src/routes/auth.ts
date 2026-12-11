@@ -10,6 +10,7 @@ import { authMiddleware, getUser } from '../middleware/auth';
 import { casbinAuthz } from '../middleware/casbin';
 import { blacklistToken } from '../lib/redis';
 import * as userService from '../services/user.service';
+import { listCapLinkOptions } from '../services/truck-cap-link.service';
 import { getAppSettings } from '../services/app-settings.service';
 import { registerAuditEvent } from '../services/audit-registry';
 import { AuditEvent } from '../services/audit-types';
@@ -101,6 +102,12 @@ router.get('/users', authMiddleware, casbinAuthz('users'), asyncHandler(async (r
   }));
 }));
 
+router.get('/cap-link-options', authMiddleware, casbinAuthz('users'), asyncHandler(async (_req: Request, res: Response) => {
+  // Linkable truck_cap_table contribution groups for the "lái xe chung xe"
+  // linking UI (user form). Same `users` gate as the form that consumes it.
+  res.json(await listCapLinkOptions());
+}));
+
 router.post('/users', authMiddleware, casbinAuthz('users'), asyncHandler(async (req: Request, res: Response) => {
   if (req.user?.role === Role.ACCOUNTANT) {
     throw new ApiError(403, 'Kế toán không thể tạo người dùng');
@@ -119,6 +126,7 @@ router.post('/users', authMiddleware, casbinAuthz('users'), asyncHandler(async (
     baseSalary: data.baseSalary,
     socialInsurance: data.socialInsurance,
     assignedTruckId: data.assignedTruckId,
+    truckCapRowIds: data.truckCapRowIds,
   }, getUser(req).userId);
   res.status(201).json(created);
 }));
@@ -155,6 +163,9 @@ router.patch('/users/:id', authMiddleware, casbinAuthz('users'), asyncHandler(as
     baseSalary: data.baseSalary,
     socialInsurance: data.socialInsurance,
     assignedTruckId: data.assignedTruckId,
+    // Lái xe chung xe links are an admin/manager decision — deliberately NOT
+    // in the accountant's driver-field allowlist above.
+    truckCapRowIds: data.truckCapRowIds,
   }, getUser(req).userId);
   res.json(updated);
 }));

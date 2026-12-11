@@ -52,7 +52,7 @@ import { useButtonLabelLayout } from './shared/useButtonLabelLayout';
 // ─── Navigation config ────────────────────────────────────────────────────
 
 // eslint-disable-next-line react-refresh/only-export-components -- pure nav config, exported for the nav-label pin tests
-export function getNavItems(role: Role, dispatchCount?: number, penaltiesCount?: number): NavItem[] {
+export function getNavItems(role: Role, dispatchCount?: number, penaltiesCount?: number, opts?: { isSharedDriver?: boolean }): NavItem[] {
   const normRole = String(role || '').toUpperCase();
   switch (normRole) {
     case 'MANAGER':
@@ -105,6 +105,14 @@ export function getNavItems(role: Role, dispatchCount?: number, penaltiesCount?:
         { key: 'my-trips', label: 'Hành trình', path: routes.myTrips, icon: Route, section: 'operations' },
         { key: 'my-earnings', label: 'Thu nhập', path: routes.myEarnings, icon: DollarSign, section: 'operations' },
         { key: 'my-penalties', label: 'Kỷ luật', path: routes.myPenalties, icon: AlertTriangle, section: 'operations' },
+        // Lái xe chung xe ONLY: freight rates + expenses of the trucks this
+        // account co-invests in. A lái xe thường must not even see the menu
+        // entries (kanban — "tài khoản lái xe thường không thấy mục giá
+        // cước/chi phí"); the data behind them is link-scoped server-side.
+        ...(opts?.isSharedDriver ? [
+          { key: 'my-truck-rates', label: 'Giá cước', path: routes.myTruckRates, icon: Receipt, section: 'operations' as const },
+          { key: 'my-truck-expenses', label: 'Chi phí', path: routes.myTruckExpenses, icon: FileText, section: 'operations' as const },
+        ] : []),
       ];
     case 'FORWARDER':
       return [
@@ -276,7 +284,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const penaltiesCount = badgeData?.penaltiesCount;
 
   // Nav items and active state
-  const navItems = user ? getNavItems(user.role, dispatchCount, penaltiesCount) : [];
+  const navItems = user ? getNavItems(user.role, dispatchCount, penaltiesCount, { isSharedDriver: user.isSharedDriver }) : [];
   const activeKey = navItems
     .filter(item => location.pathname.startsWith(item.path))
     .sort((a, b) => b.path.length - a.path.length)[0]?.key || '';

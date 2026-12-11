@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Role } from '@tingting/shared';
-import type { Truck } from '@tingting/shared';
+import type { CapLinkGroup, Truck } from '@tingting/shared';
 import { useAuth } from '../hooks/useAuth';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
 import { useUsers } from '../hooks/useCatalogQueries';
 import { configClient } from '../api/configClient';
+import { qk } from '../api/keys';
 import { useUserMutations } from '../features/users/hooks/useUserMutations';
 import { UserTable } from '../features/users/components/UserTable';
 import { AddPanel, EditPanel } from '../features/users/components/UserForm';
@@ -78,6 +79,15 @@ export default function UsersPage() {
     truckList.forEach(t => m.set(t.id, t.licensePlate));
     return m;
   }, [truckList]);
+
+  // Lái xe chung xe — linkable contribution groups for the driver form's
+  // "Loại tài khoản" field (user ↔ dòng góp vốn). Admin/manager decision only.
+  const { data: capGroups = [] } = useQuery<CapLinkGroup[]>({
+    queryKey: qk.catalogs.capLinkOptions,
+    queryFn: () => userClient.getCapLinkOptions().then(res => res.items),
+    staleTime: 5 * 60 * 1000,
+    enabled: canManage,
+  });
 
   const {
     saving, panelError, deleting, confirmDialog,
@@ -224,6 +234,7 @@ export default function UsersPage() {
         saving={saving}
         error={panelError}
         truckList={truckList}
+        capGroups={capGroups}
         onClose={closeAdd}
         onSave={doCreate}
       />
@@ -235,6 +246,7 @@ export default function UsersPage() {
           saving={saving}
           error={panelError}
           truckList={truckList}
+          capGroups={capGroups}
           canEditDriversOnly={canEditDriversOnly}
           onClose={closeEdit}
           onSave={doUpdate}

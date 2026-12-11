@@ -91,13 +91,20 @@ const DRIVER_ITEMS: SearchItem[] = [
   { id: 'my-penalties', type: 'page', label: 'Kỷ luật',     path: '/my-penalties', iconName: 'alert' },
 ];
 
+// Lái xe chung xe ONLY — the two money screens of the co-invested trucks.
+// A lái xe thường must not see these anywhere, palette included.
+const SHARED_DRIVER_ITEMS: SearchItem[] = [
+  { id: 'my-truck-rates',   type: 'page', label: 'Giá cước', path: '/my-truck-rates',   iconName: 'pricing-rate' },
+  { id: 'my-truck-expenses', type: 'page', label: 'Chi phí',  path: '/my-truck-expenses', iconName: 'expense' },
+];
+
 const FORWARDER_ITEMS: SearchItem[] = [
   { id: 'my-forwarder-trips', type: 'page', label: 'Chuyến đi',         path: '/my-forwarder-trips', iconName: 'cargo' },
   { id: 'my-advances',        type: 'page', label: 'Tạm ứng',           path: '/my-advances',        iconName: 'advances' },
   { id: 'my-settlements',     type: 'page', label: 'Phiếu thanh toán',  path: '/my-settlements',     iconName: 'settlement' },
 ];
 
-export function getSearchItems(role: string): SearchItem[] {
+export function getSearchItems(role: string, opts?: { isSharedDriver?: boolean }): SearchItem[] {
   const normRole = String(role || '').toUpperCase();
   switch (normRole) {
     case 'ADMIN':
@@ -122,7 +129,8 @@ export function getSearchItems(role: string): SearchItem[] {
     case 'ACCOUNTANT':
       return [...ADMIN_BASE_ITEMS, ...CONFIG_ITEMS.filter(i => !i.adminOnly)];
     case 'DRIVER':
-      return DRIVER_ITEMS;
+      // Lái xe chung xe: same driver surface + the two co-investor screens.
+      return [...DRIVER_ITEMS, ...(opts?.isSharedDriver ? SHARED_DRIVER_ITEMS : [])];
     case 'FORWARDER':
       return FORWARDER_ITEMS;
     default:

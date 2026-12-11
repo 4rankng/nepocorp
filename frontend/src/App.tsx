@@ -32,6 +32,8 @@ const DriverTripsPage = lazyPage(() => import('./pages/DriverTripsPage'));
 const DriverTripDetailPage = lazyPage(() => import('./pages/DriverTripDetailPage'));
 const DriverEarningsPage = lazyPage(() => import('./pages/DriverEarningsPage'));
 const DriverPenaltyPage = lazyPage(() => import('./pages/DriverPenaltyPage'));
+const DriverTruckRatesPage = lazyPage(() => import('./pages/DriverTruckRatesPage'));
+const DriverTruckExpensesPage = lazyPage(() => import('./pages/DriverTruckExpensesPage'));
 const ForwarderTripsPage = lazyPage(() => import('./pages/ForwarderTripsPage'));
 const ForwarderTripDetailPage = lazyPage(() => import('./pages/ForwarderTripDetailPage'));
 const ForwarderAdvancesPage = lazyPage(() => import('./pages/ForwarderAdvancesPage'));
@@ -110,6 +112,12 @@ function AppRoutes() {
   const portalHome = isDriver ? driverHome : forwarderHome;
   const adminOnly = (el: ReactElement) => (isPortalUser ? <Navigate to={portalHome} replace /> : el);
   const driverOnly = (el: ReactElement) => (isDriver ? el : <Navigate to={isForwarder ? forwarderHome : adminHome} replace />);
+  // Lái xe chung xe — the two extra money screens are for DRIVER accounts with
+  // linked contribution rows only. A lái xe thường typing the URL lands back on
+  // its own home; the APIs behind the screens are link-scoped regardless.
+  const sharedDriverOnly = (el: ReactElement) => (
+    isDriver ? (user?.isSharedDriver ? el : <Navigate to={driverHome} replace />) : <Navigate to={isForwarder ? forwarderHome : adminHome} replace />
+  );
   const forwarderOnly = (el: ReactElement) => (isForwarder ? el : <Navigate to={isDriver ? driverHome : adminHome} replace />);
   const managerOrAdminOnly = (el: ReactElement) => (isAdmin || user?.role === Role.MANAGER ? el : <Navigate to={isPortalUser ? portalHome : adminHome} replace />);
   // /users is the single home for everyone; accountants get scoped (driver-only) access.
@@ -222,6 +230,8 @@ function AppRoutes() {
           <Route path="/my-trips" element={driverOnly(page(<DriverTripsPage />))} />
           <Route path="/my-trips/:id" element={driverOnly(page(<DriverTripDetailPage />))} />
           <Route path="/my-earnings" element={driverOnly(page(<DriverEarningsPage />))} />
+          <Route path="/my-truck-rates" element={sharedDriverOnly(page(<DriverTruckRatesPage />))} />
+          <Route path="/my-truck-expenses" element={sharedDriverOnly(page(<DriverTruckExpensesPage />))} />
           <Route path="/my-forwarder-trips" element={forwarderOnly(page(<ForwarderTripsPage />))} />
           <Route path="/my-forwarder-trips/:id" element={forwarderOnly(page(<ForwarderTripDetailPage />))} />
           <Route path="/my-advances" element={forwarderOnly(page(<ForwarderAdvancesPage />))} />

@@ -546,6 +546,74 @@ export interface Distribution {
   updatedAt: string;
 }
 
+// ─── Lái xe chung xe (co-investor driver) ───────────────────────────────────
+// A DRIVER account linked to truck_cap_table rows ("dòng góp vốn") is a
+// "lái xe chung xe": every driver right, plus read-only freight rates and
+// expenses of the trucks it co-invests in. The links ARE the account type —
+// no separate flag — so "thấy đúng xe mình góp" can never drift out of sync.
+
+/** One truck_cap_table row linked to a login account (truck_cap_table.user_id). */
+export interface UserCapLink {
+  id: number;
+  truckId: number;
+  licensePlate: string;
+  partnerName: string;
+}
+
+/** One linkable contribution group: a partner on one truck, all snapshot rows. */
+export interface CapLinkGroup {
+  /** Every truck_cap_table row id in the group (one per effectiveDate snapshot). */
+  rowIds: number[];
+  truckId: number;
+  licensePlate: string;
+  partnerName: string;
+  role: TruckCapRole;
+  /** Latest snapshot percentage (0–100) of this partner on this truck. */
+  percentage: string;
+  latestEffectiveDate: string;
+  /** Account currently linked to the group, if any (null = linkable). */
+  linkedUserId: number | null;
+  /** Display name of the linked account (fullName || username), for conflict hints. */
+  linkedUserName: string | null;
+}
+
+export interface CoInvestedTruck {
+  truckId: number;
+  licensePlate: string;
+}
+
+/**
+ * Whitelisted freight-rate row for the co-investor driver's "Giá cước" screen.
+ * Deliberately excludes cost/profit/salary columns — the co-investor sees the
+ * cước of the trips its trucks ran and nothing else.
+ */
+export interface DriverTruckRateRow {
+  id: number;
+  tripCode: string | null;
+  departureDate: string;
+  status: string | null;
+  routeName: string | null;
+  truckPlate: string;
+  /** VAT-inclusive contract value (trips.revenue), same basis as the trip form. */
+  revenue: string | null;
+  vatRate: string | null;
+}
+
+/**
+ * Whitelisted expense row for the co-investor driver's "Chi phí" screen —
+ * the truck's recorded company expenses (`expenses`, vehicleComponent='TRUCK').
+ */
+export interface DriverTruckExpenseRow {
+  id: number;
+  expenseDate: string;
+  truckPlate: string;
+  categoryName: string | null;
+  supplierName: string | null;
+  amount: string;
+  paymentStatus: string;
+  note: string | null;
+}
+
 export interface ManagementFee {
   id: number;
   month: number;

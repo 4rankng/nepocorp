@@ -88,6 +88,9 @@ export const routes = {
   myTripDetail: (id: number | string) => PAGE_CATALOG.myTripDetail.path({ id }),
   myEarnings: PAGE_CATALOG.myEarnings.path,
   myPenalties: PAGE_CATALOG.myPenalties.path,
+  // Lái xe chung xe — Giá cước / Chi phí của xe góp vốn (sharedDriverOnly).
+  myTruckRates: PAGE_CATALOG.myTruckRates.path,
+  myTruckExpenses: PAGE_CATALOG.myTruckExpenses.path,
 
   /* ── Forwarder portal ──────────────────────────────────────────────── */
 
@@ -158,6 +161,8 @@ const titleRules: TitleRule[] = [
   { test: p => p === routes.ocrRequests, title: PAGE_CATALOG.ocrRequests.title },
   { test: p => p.startsWith(routes.myTrips), title: PAGE_CATALOG.myTrips.title },
   { test: p => p.startsWith(routes.myEarnings), title: PAGE_CATALOG.myEarnings.title },
+  { test: p => p.startsWith(routes.myTruckRates), title: PAGE_CATALOG.myTruckRates.title },
+  { test: p => p.startsWith(routes.myTruckExpenses), title: PAGE_CATALOG.myTruckExpenses.title },
   { test: p => p.startsWith(routes.myForwarderTrips), title: PAGE_CATALOG.myForwarderTrips.title },
   { test: p => p.startsWith(routes.myAdvances), title: PAGE_CATALOG.myAdvances.title },
   { test: p => /^\/my-settlements\/\d+$/.test(p), title: PAGE_CATALOG.mySettlementDetail.title },
