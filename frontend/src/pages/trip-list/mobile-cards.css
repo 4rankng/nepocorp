@@ -109,25 +109,27 @@
 }
 .trip-list-page .trip-mcard__meta {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding-top: 10px;
   border-top: 1px dashed var(--line);
 }
 .trip-list-page .trip-mcard__meta .mm {
   display: flex; flex-direction: column; gap: 2px;
+  min-width: 0;
 }
 .trip-list-page .trip-mcard__meta .lab {
   font-size: var(--fs-xs); letter-spacing: 0.8px;
   color: var(--ink-3); text-transform: uppercase; font-weight: 600;
 }
-/* NEPO-40 (id 663): nhãn grid truncate CÓ CHỦ ĐÍCH 1 dòng + title ≤1023px —
-   card nửa bề rộng @768 từng wrap 2–3 dòng ngắt quãng. */
+/* Thẻ 2 cột trên dải máy tính bảng (641–1023px): nhãn xuống dòng trọn vẹn,
+   không giữ nowrap (218,5 + 8 + 153,1 = 379,7px > mép trong thẻ 325px ở 768px
+   và 373px ở 864px) và không cắt bằng ellipsis. */
 @media (max-width: 1023px) {
   .trip-list-page .trip-mcard__meta .lab {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 }
 

@@ -1,7 +1,7 @@
 // NEPO-40 (id 663) — /trips header + tab strip layout contract (shipmate-uiux:
 // no-overlap + no-truncate). Tab strip wrap 2 dòng thay vì cắt "Đã hủy" thành
 // "Đã ỉ"; khối thống kê không wrap từng chữ khi bị bóp @768; nhãn data-grid
-// trong card truncate có chủ đích 1 dòng + title, không wrap 2–3 dòng ngắt quãng.
+// trong card xuống dòng trọn vẹn ≤1023px thay vì nowrap đẩy cột phải tràn mép thẻ.
 import listFilterCss from '../components/shared/ListFilterBar.css?raw';
 import tableCss from './trip-list/table.css?raw';
 import tripsResponsiveCss from './trip-list/responsive.css?raw';
@@ -38,11 +38,13 @@ describe('/trips header + tabs never clip (NEPO-40)', () => {
     expect(rowRule!.body).toMatch(/flex:\s*1 1 100%/);
   });
 
-  it('card data-grid labels truncate deliberately on one line ≤1023px', () => {
+  it('card data-grid labels wrap cleanly ≤1023px without clipping', () => {
     const labRule = rules(mobileCardsCss)
       .find((r) => r.selector.includes('(max-width: 1023px)') && r.selector.includes('.lab'));
-    expect(labRule, '.lab truncate rule ≤1023px missing').toBeTruthy();
-    expect(labRule!.body).toMatch(/white-space:\s*nowrap/);
-    expect(labRule!.body).toMatch(/text-overflow:\s*ellipsis/);
+    expect(labRule, '.lab wrap rule ≤1023px missing').toBeTruthy();
+    expect(labRule!.body).toMatch(/white-space:\s*normal/);
+    expect(labRule!.body).not.toMatch(/white-space:\s*nowrap/);
+    expect(labRule!.body).not.toMatch(/text-overflow:\s*ellipsis/);
+    expect(labRule!.body).not.toMatch(/overflow:\s*hidden/);
   });
 });
