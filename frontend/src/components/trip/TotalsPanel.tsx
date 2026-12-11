@@ -3,6 +3,8 @@ import './TripSummaryCard.css';
 import { Clock, Users, ArrowUpRight, ArrowDownRight, ChevronDown, ChevronUp, Truck } from "lucide-react";
 import { useTripFormContext } from "../../hooks/useTripFormContext";
 import { Money } from '../shared/Money';
+import { canViewRevenue } from '@tingting/shared';
+import { useAuth } from '../../hooks/useAuth';
 
 /**
  * Deep-luxe right-rail finance card for the trip edit page.
@@ -14,6 +16,8 @@ import { Money } from '../shared/Money';
  *   4. Cost rows + profit (clickable road breakdown, brass/copper profit)
  */
 export function TotalsPanel() {
+  const auth = useAuth();
+  const showRevenue = auth?.user ? canViewRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   const {
     tollsDiscount, tollsAddition, tollsStations,
@@ -64,40 +68,41 @@ export function TotalsPanel() {
     <article className="tc-totals">
       {/* 1. Header band */}
       <header className="tc-totals__head">
-        <h3 className="tc-totals__title">Doanh thu &amp; Lợi nhuận</h3>
+        <h3 className="tc-totals__title">{showRevenue ? 'Doanh thu & Lợi nhuận' : 'Tổng chi phí dự kiến'}</h3>
       </header>
 
       {/* 2. Revenue hero (inset) */}
-      <section className="tc-totals__revenue">
-        <p className="tc-totals__revenue-label">
-          {isExternal ? 'Doanh thu ghi nhận (chưa VAT)' : 'Doanh thu (gồm VAT)'}
-        </p>
-        <p className="tc-totals__revenue-value">
-          <Money value={revenueNum} />
-        </p>
-        {/* The profit below is computed on the VAT-exclusive freight, so the
-            split is spelled out on the hero figure (kanban 101026203100). */}
-        {!isExternal && Number(revenue) > 0 && totals.freightExVat !== revenueNum && (
-          <p className="tc-totals__revenue-label" style={{ marginTop: 2 }}>
-            chưa VAT: <Money value={totals.freightExVat} />
+      {showRevenue && (
+        <section className="tc-totals__revenue">
+          <p className="tc-totals__revenue-label">
+            {isExternal ? 'Doanh thu ghi nhận (chưa VAT)' : 'Doanh thu (gồm VAT)'}
           </p>
-        )}
-        {(revenueEmpty > 0 || revenueComb > 0) && (
-          <dl className="tc-totals__revenue-split">
-            <div>
-              <dt>DT trả hàng</dt>
-              <dd><Money value={revenueEmpty} /></dd>
-            </div>
-            <div>
-              <dt>+ DT kết hợp đóng hàng</dt>
-              <dd>
-                <Money value={Math.abs(revenueComb)} sign={revenueComb >= 0 ? "+" : undefined} />
-              </dd>
-            </div>
-          </dl>
-        )}
-      </section>
-
+          <p className="tc-totals__revenue-value">
+            <Money value={revenueNum} />
+          </p>
+          {/* The profit below is computed on the VAT-exclusive freight, so the
+             split is spelled out on the hero figure (kanban 101026203100). */}
+          {!isExternal && Number(revenue) > 0 && totals.freightExVat !== revenueNum && (
+            <p className="tc-totals__revenue-label" style={{ marginTop: 2 }}>
+              chưa VAT: <Money value={totals.freightExVat} />
+            </p>
+          )}
+          {(revenueEmpty > 0 || revenueComb > 0) && (
+            <dl className="tc-totals__revenue-split">
+              <div>
+                <dt>DT trả hàng</dt>
+                <dd><Money value={revenueEmpty} /></dd>
+              </div>
+              <div>
+                <dt>+ DT kết hợp đóng hàng</dt>
+                <dd>
+                  <Money value={Math.abs(revenueComb)} sign={revenueComb >= 0 ? "+" : undefined} />
+                </dd>
+              </div>
+            </dl>
+          )}
+        </section>
+      )}
       {/* 3. Allocation bar */}
       {!isExternal && (
         <section className="tc-totals__alloc">
@@ -257,17 +262,26 @@ export function TotalsPanel() {
           </>
         )}
 
-        <div className="tc-totals__profit">
-          <span className="tc-totals__profit-label">Lợi nhuận dự kiến</span>
-          <span
-            className={`tc-totals__profit-val ${isProfitPositive ? 'is-pos' : 'is-neg'}`}
-          >
-            <span className="tc-totals__profit-pill" aria-hidden>
-              {isProfitPositive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+        {showRevenue ? (
+          <div className="tc-totals__profit">
+            <span className="tc-totals__profit-label">Lợi nhuận dự kiến</span>
+            <span
+              className={`tc-totals__profit-val ${isProfitPositive ? 'is-pos' : 'is-neg'}`}
+            >
+              <span className="tc-totals__profit-pill" aria-hidden>
+                {isProfitPositive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+              </span>
+              <Money value={Math.abs(totals.grossProfit)} sign={isProfitPositive ? '+' : '−'} />
             </span>
-            <Money value={Math.abs(totals.grossProfit)} sign={isProfitPositive ? '+' : '−'} />
-          </span>
-        </div>
+          </div>
+        ) : (
+          <div className="tc-totals__profit">
+            <span className="tc-totals__profit-label">Tổng chi phí dự kiến</span>
+            <span className="tc-totals__profit-val">
+              <Money value={displayTotalCost} />
+            </span>
+          </div>
+        )}
       </section>
     </article>
   );

@@ -13,7 +13,8 @@ import { AncillaryEmptyState, AncillaryMobileTotals, AncillaryTableTotals, type 
 import { EMPTY_FORM, feeTypeLabel, resolveMarkupConfig, suggestedSellFor } from './ancillary-fees-card-utils';
 import { AncillaryFeeModal, type AncillaryFeeFormState } from './AncillaryFeeModal';
 
-export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = false, canEditRevenue = true }: AncillaryFeesCardProps) {
+export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = false, canEditRevenue = true, canViewRevenue }: AncillaryFeesCardProps) {
+  const showRevenue = canViewRevenue ?? canEditRevenue;
   const queryClient = useQueryClient();
   const { data: catalogData } = useCatalogs();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -243,7 +244,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
   };
 
   const totalBuy = expenses.reduce((s, e) => s + Number(e.buyAmount), 0);
-  const totalSell = expenses.reduce((s, e) => s + Number(e.sellAmount), 0);
+  const totalSell = expenses.reduce((s, e) => s + Number(e.sellAmount ?? 0), 0);
   const hasMarkup = resolveMarkupConfig(catalogData?.forwarderExpenseTypes, form.expenseType);
 
   return (
@@ -263,8 +264,8 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                     <tr>
                       <th>Loại phí</th>
                       <th className="num" style={{ color: 'var(--ink-3)' }}>Gốc</th>
-                      <th className="num" style={{ color: 'var(--ink-3)' }}>Báo khách</th>
-                      <th className="num" style={{ fontWeight: 700, color: 'var(--ink)' }}>Báo nợ</th>
+                      {showRevenue && <th className="num" style={{ color: 'var(--ink-3)' }}>Báo khách</th>}
+                      {showRevenue && <th className="num" style={{ fontWeight: 700, color: 'var(--ink)' }}>Báo nợ</th>}
                       <th>Chứng từ</th>
                       <th>Trạng thái</th>
                     </tr>
@@ -272,7 +273,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                   <tbody>
                     {expenses.map((fee, i) => {
                       const buy = Number(fee.buyAmount);
-                      const sell = Number(fee.sellAmount);
+                      const sell = Number(fee.sellAmount ?? 0);
                       // Forwarder-owned fees are accepted with the settlement,
                       // never as a separate per-line approval on this card.
                       // canDecide gates ONLY Duyệt/Từ chối (NEPO-72) — Sửa/Xóa
@@ -297,18 +298,22 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                           <td className="num" style={{ color: 'var(--ink-2)' }}>
                             {buy > 0 ? formatCurrency(buy) : ''}
                           </td>
-                          <td className="num" style={{ color: 'var(--ink-2)' }}>
-                            {sell > 0 ? formatCurrency(sell) : ''}
-                          </td>
-                          <td
-                            className="num"
-                            style={{
-                              color: sell > 0 ? 'var(--success)' : 'var(--ink-3)',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {sell > 0 ? formatCurrency(sell) : ''}
-                          </td>
+                          {showRevenue && (
+                            <td className="num" style={{ color: 'var(--ink-2)' }}>
+                              {sell > 0 ? formatCurrency(sell) : ''}
+                            </td>
+                          )}
+                          {showRevenue && (
+                            <td
+                              className="num"
+                              style={{
+                                color: sell > 0 ? 'var(--success)' : 'var(--ink-3)',
+                                fontWeight: 700,
+                              }}
+                            >
+                              {sell > 0 ? formatCurrency(sell) : ''}
+                            </td>
+                          )}
                           <td
                             style={{ fontSize: 'var(--fs-body)', color: 'var(--ink-3)', whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }}
                             title={[fee.invoiceNumber && `HĐ ${fee.invoiceNumber}`, fee.invoiceDate && `Ngày ${fee.invoiceDate}`, fee.declarationNumber && `TK ${fee.declarationNumber}`].filter(Boolean).join(' · ') || undefined}
@@ -423,7 +428,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                         className="ancillary-fees__add-row"
                         onClick={() => { setForm(EMPTY_FORM); setFormError(''); setEditingId(null); setShowForm(true); }}
                       >
-                        <td colSpan={6}>
+                        <td colSpan={showRevenue ? 6 : 4}>
                           <span className="ancillary-fees__add-btn">
                             <Plus size={13} aria-hidden="true" />
                             <span>Thêm phí</span>
@@ -432,7 +437,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                       </tr>
                     )}
                   </tbody>
-                  <AncillaryTableTotals buy={totalBuy} sell={totalSell} />
+                  <AncillaryTableTotals buy={totalBuy} sell={totalSell} canViewRevenue={showRevenue} />
                 </table>
               </div>
 
@@ -441,7 +446,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                 <div className="ancillary-fees__cards">
                   {expenses.map((fee, i) => {
                     const buy = Number(fee.buyAmount);
-                    const sell = Number(fee.sellAmount);
+                    const sell = Number(fee.sellAmount ?? 0);
                     const canDecide = false;
                     const isBusy = pendingId === fee.id;
                     return (
@@ -466,19 +471,23 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                             <span className="ancillary-fee-card__label">Gốc</span>
                             <span className="ancillary-fee-card__value mono">{buy > 0 ? formatCurrency(buy) : '—'}</span>
                           </div>
-                          <div className="ancillary-fee-card__amount">
-                            <span className="ancillary-fee-card__label">Báo khách</span>
-                            <span className="ancillary-fee-card__value mono">{sell > 0 ? formatCurrency(sell) : '—'}</span>
-                          </div>
-                          <div className="ancillary-fee-card__amount">
-                            <span className="ancillary-fee-card__label">Báo nợ</span>
-                            <span
-                              className="ancillary-fee-card__value ancillary-fee-card__value--margin mono"
-                              style={{ color: sell > 0 ? 'var(--success)' : 'var(--ink-3)' }}
-                            >
-                              {sell > 0 ? formatCurrency(sell) : '—'}
-                            </span>
-                          </div>
+                          {showRevenue && (
+                            <>
+                              <div className="ancillary-fee-card__amount">
+                                <span className="ancillary-fee-card__label">Báo khách</span>
+                                <span className="ancillary-fee-card__value mono">{sell > 0 ? formatCurrency(sell) : '—'}</span>
+                              </div>
+                              <div className="ancillary-fee-card__amount">
+                                <span className="ancillary-fee-card__label">Báo nợ</span>
+                                <span
+                                  className="ancillary-fee-card__value ancillary-fee-card__value--margin mono"
+                                  style={{ color: sell > 0 ? 'var(--success)' : 'var(--ink-3)' }}
+                                >
+                                  {sell > 0 ? formatCurrency(sell) : '—'}
+                                </span>
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         {(fee.containerNumber || fee.invoiceNumber || fee.declarationNumber) && (
@@ -541,7 +550,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                 </div>
 
                 {/* Mobile totals bar */}
-                <AncillaryMobileTotals buy={totalBuy} sell={totalSell} />
+                <AncillaryMobileTotals buy={totalBuy} sell={totalSell} canViewRevenue={showRevenue} />
 
                 {!readOnly && !hideAddButton && (
                   <button
@@ -555,7 +564,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
               </div>
             </>
           ) : (
-            <AncillaryEmptyState />
+            <AncillaryEmptyState canViewRevenue={showRevenue} />
           )}
 
           {!readOnly && (
@@ -565,6 +574,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
               form={form}
               hasMarkup={hasMarkup}
               canEditRevenue={canEditRevenue}
+              canViewRevenue={showRevenue}
               submitting={submitting}
               formError={formError}
               catalogTypes={catalogData?.forwarderExpenseTypes}

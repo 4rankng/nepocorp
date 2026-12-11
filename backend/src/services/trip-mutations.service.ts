@@ -649,19 +649,12 @@ export async function updateTripFigures(
     }
 
     if (data.userRole && !canEditTripRevenue(data.userRole)) {
-      const revenueEmptyChanged =
+      const sentRevenueField =
         data.revenueEmptyReturn !== undefined
-        && data.revenueEmptyReturn !== Number(trip.revenueEmptyReturn || 0);
-      const revenueCombineChanged =
-        data.revenueCombine !== undefined
-        && data.revenueCombine !== Number(trip.revenueCombine || 0);
-      const revenueTotalChanged =
-        data.revenue !== undefined
-        && data.revenue !== Number(trip.revenue || 0);
-      const commissionChanged =
-        data.customerCommission !== undefined
-        && data.customerCommission !== Number(trip.customerCommission || 0);
-      if (revenueEmptyChanged || revenueCombineChanged || revenueTotalChanged || commissionChanged) {
+        || data.revenueCombine !== undefined
+        || data.revenue !== undefined
+        || data.customerCommission !== undefined;
+      if (sentRevenueField) {
         throw new ApiError(403, 'Chỉ Kế toán, Quản lý hoặc Quản trị viên mới có quyền nhập hoặc sửa doanh thu chuyến đi');
       }
     }

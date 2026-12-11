@@ -17,6 +17,7 @@ export interface AncillaryFeeModalProps {
   form: AncillaryFeeFormState;
   hasMarkup: boolean;
   canEditRevenue?: boolean;
+  canViewRevenue?: boolean;
   submitting: boolean;
   formError: string;
   catalogTypes: CatalogData['forwarderExpenseTypes'] | undefined;
@@ -33,6 +34,7 @@ export function AncillaryFeeModal({
   form,
   hasMarkup,
   canEditRevenue = true,
+  canViewRevenue,
   submitting,
   formError,
   catalogTypes,
@@ -42,8 +44,9 @@ export function AncillaryFeeModal({
   onBuyAmountChange,
   onFieldChange,
 }: AncillaryFeeModalProps) {
+  const showRevenue = canViewRevenue ?? canEditRevenue;
   const buyNum = Number(form.buyAmount) || 0;
-  const canEditSell = canEditRevenue && hasMarkup;
+  const canEditSell = showRevenue && canEditRevenue && hasMarkup;
   const effectiveSell = !canEditRevenue
     ? (Number(form.sellAmount) || 0)
     : (hasMarkup ? (Number(form.sellAmount) || 0) : buyNum);
@@ -106,7 +109,7 @@ export function AncillaryFeeModal({
             <label htmlFor="ancillary-expense-type" className="ancillary-modal__label">
               Loại phí *
             </label>
-            {!hasMarkup && (
+            {showRevenue && !hasMarkup && (
               <span className="ancillary-modal__badge">
                 <Lock size={11} aria-hidden="true" />
                 Thu hộ đúng giá gốc
@@ -145,76 +148,80 @@ export function AncillaryFeeModal({
               />
             </div>
 
-            <div className="field">
-              <div className="ancillary-modal__label-row">
-                <label htmlFor="ancillary-sell-amount" className="ancillary-modal__label">
-                  Báo khách
-                </label>
-                {!canEditRevenue ? (
-                  <span className="ancillary-modal__hint">Chỉ Kế toán nhập/sửa</span>
-                ) : !hasMarkup ? (
-                  <span className="ancillary-modal__hint">= Số tiền gốc</span>
-                ) : null}
-              </div>
-              {canEditSell ? (
-                <InputWithPrefix
-                  id="ancillary-sell-amount"
-                  value={form.sellAmount}
-                  onChange={(val) => onFieldChange('sellAmount', val)}
-                  placeholder="0"
-                  prefix="₫"
-                  mono
-                  type="money"
-                />
-              ) : (
-                <div className="ancillary-modal__readonly-wrap">
-                  <input
-                    id="ancillary-sell-amount"
-                    className="input mono ancillary-modal__readonly-input"
-                    type="text"
-                    value={
-                      !canEditRevenue
-                        ? (form.sellAmount ? Number(form.sellAmount).toLocaleString('vi-VN') : '0')
-                        : (form.buyAmount ? Number(form.buyAmount).toLocaleString('vi-VN') : '0')
-                    }
-                    readOnly
-                    disabled
-                  />
-                  <span className="ancillary-modal__readonly-suffix">₫</span>
+            {showRevenue && (
+              <div className="field">
+                <div className="ancillary-modal__label-row">
+                  <label htmlFor="ancillary-sell-amount" className="ancillary-modal__label">
+                    Báo khách
+                  </label>
+                  {!canEditRevenue ? (
+                    <span className="ancillary-modal__hint">Chỉ Kế toán nhập/sửa</span>
+                  ) : !hasMarkup ? (
+                    <span className="ancillary-modal__hint">= Số tiền gốc</span>
+                  ) : null}
                 </div>
-              )}
-            </div>
+                {canEditSell ? (
+                  <InputWithPrefix
+                    id="ancillary-sell-amount"
+                    value={form.sellAmount}
+                    onChange={(val) => onFieldChange('sellAmount', val)}
+                    placeholder="0"
+                    prefix="₫"
+                    mono
+                    type="money"
+                  />
+                ) : (
+                  <div className="ancillary-modal__readonly-wrap">
+                    <input
+                      id="ancillary-sell-amount"
+                      className="input mono ancillary-modal__readonly-input"
+                      type="text"
+                      value={
+                        !canEditRevenue
+                          ? (form.sellAmount ? Number(form.sellAmount).toLocaleString('vi-VN') : '0')
+                          : (form.buyAmount ? Number(form.buyAmount).toLocaleString('vi-VN') : '0')
+                      }
+                      readOnly
+                      disabled
+                    />
+                    <span className="ancillary-modal__readonly-suffix">₫</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="ancillary-modal__summary">
-            <div className="ancillary-modal__margin">
-              {hasMarkup && buyNum > 0 ? (
-                <>
-                  <span>Chênh lệch:</span>
-                  <span
-                    className={`ancillary-modal__margin-pill mono ${
-                      margin > 0
-                        ? 'ancillary-modal__margin-pill--positive'
-                        : margin < 0
-                          ? 'ancillary-modal__margin-pill--negative'
-                          : 'ancillary-modal__margin-pill--neutral'
-                    }`}
-                  >
-                    {margin > 0 ? '+' : ''}
-                    {formatCurrency(margin)}
-                    {margin !== 0 ? ` (${margin > 0 ? '+' : ''}${marginPct}%)` : ''}
-                  </span>
-                </>
-              ) : (
-                <span>{hasMarkup ? 'Nhập số tiền gốc để tính chênh lệch' : 'Báo nợ bằng số tiền gốc'}</span>
-              )}
-            </div>
+          {showRevenue && (
+            <div className="ancillary-modal__summary">
+              <div className="ancillary-modal__margin">
+                {hasMarkup && buyNum > 0 ? (
+                  <>
+                    <span>Chênh lệch:</span>
+                    <span
+                      className={`ancillary-modal__margin-pill mono ${
+                        margin > 0
+                          ? 'ancillary-modal__margin-pill--positive'
+                          : margin < 0
+                            ? 'ancillary-modal__margin-pill--negative'
+                            : 'ancillary-modal__margin-pill--neutral'
+                      }`}
+                    >
+                      {margin > 0 ? '+' : ''}
+                      {formatCurrency(margin)}
+                      {margin !== 0 ? ` (${margin > 0 ? '+' : ''}${marginPct}%)` : ''}
+                    </span>
+                  </>
+                ) : (
+                  <span>{hasMarkup ? 'Nhập số tiền gốc để tính chênh lệch' : 'Báo nợ bằng số tiền gốc'}</span>
+                )}
+              </div>
 
-            <div className="ancillary-modal__debit">
-              <span className="ancillary-modal__debit-label">Báo nợ</span>
-              <span className="ancillary-modal__debit-value mono">{formatCurrency(effectiveSell)}</span>
+              <div className="ancillary-modal__debit">
+                <span className="ancillary-modal__debit-label">Báo nợ</span>
+                <span className="ancillary-modal__debit-value mono">{formatCurrency(effectiveSell)}</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* ── Documents & Tracking ──────────────────────────────────────── */}

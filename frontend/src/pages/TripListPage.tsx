@@ -6,7 +6,7 @@ import { MousePointerClick, Save, X } from 'lucide-react';
 import { tripClient } from '../api/tripClient';
 import { qk } from '../api/keys';
 import { formatCurrency } from '../lib/format';
-import { canEditTripRevenue, parseThreshold, Role, TripStatus, type TripDetail } from '@tingting/shared';
+import { canEditTripRevenue, canViewRevenue, parseThreshold, Role, TripStatus, type TripDetail } from '@tingting/shared';
 import { useFuelConfig } from '../hooks/useQueries';
 import { useAuth } from '../hooks/useAuth';
 import { useMonth } from '../hooks/useMonth';
@@ -15,7 +15,7 @@ import { ClickableCard } from '../components/shared/ClickableCard';
 import { Breadcrumbs, Alert } from '../components/shared';
 import { useDebouncedValue, useTableQueryState, EmptyState, Pagination } from '../design-system';
 import { buildTripColumns, tripRowStyle, TripMobileCard, TripFiltersBar, defaultStatusCounts, DEFAULT_WARN_THRESHOLD, PAGE_SIZE, createTripListReturnState, readTripListReturnState, shouldSyncTripListReturnState, type StatusFilter, type StatusCounts, type TripQuickEditDraft, getMissingPlanFields, isTripToday } from '../features/trips';
-import { TRIP_LIST_EXPORT_COLUMN_TYPES, TRIP_LIST_EXPORT_HEADERS, TRIP_LIST_EXPORT_TOTALS_COLUMNS, buildTripListExportRows, buildTripListExportSubtitle } from '../features/trips/tripListExport';
+import { buildTripListExportSubtitle, getTripListExportSpec } from '../features/trips/tripListExport';
 import { TripQuickEditMobileCard } from '../features/trips/tripQuickEditCard';
 import { columnClass, draftChanged, figuresPayloadFromDraft, invalidQuickField, isEditableInQuickMode, quickDraftFromTrip, QUICK_DRAFT_FIELD_LABELS } from './trip-list-helpers';
 import { TripListHero } from './trip-list-hero';
@@ -32,6 +32,7 @@ export default function TripListPage() {
   const { data: fuelConfig } = useFuelConfig();
   const canCopyPlan = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
   const canEditRevenue = canEditTripRevenue(user?.role);
+  const showRevenue = canViewRevenue(user?.role);
   const warnThreshold = useMemo(
     () => (fuelConfig
       ? parseThreshold(fuelConfig.warningThreshold, DEFAULT_WARN_THRESHOLD)
@@ -363,9 +364,10 @@ export default function TripListPage() {
       );
       for (const res of remaining) allTrips.push(...res.items);
     }
-    const rows = buildTripListExportRows(allTrips);
+    const exportSpec = getTripListExportSpec(showRevenue);
+    const rows = exportSpec.buildRows(allTrips);
     const { downloadCSV } = await import('../lib/csv');
-    await downloadCSV(`so-chuyen-${new Date().toISOString().slice(0, 10)}.csv`, TRIP_LIST_EXPORT_HEADERS, rows, {
+    await downloadCSV(`so-chuyen-${new Date().toISOString().slice(0, 10)}.csv`, exportSpec.headers, rows, {
       title: 'SỔ CHUYẾN ĐI',
       subtitle: buildTripListExportSubtitle({
         dateFrom: listDateFrom,
@@ -375,11 +377,11 @@ export default function TripListPage() {
         customerId: customerFilter,
         search: debouncedSearch,
       }),
-      columnTypes: TRIP_LIST_EXPORT_COLUMN_TYPES,
-      totalsColumns: TRIP_LIST_EXPORT_TOTALS_COLUMNS,
+      columnTypes: exportSpec.columnTypes,
+      totalsColumns: exportSpec.totalsColumns,
       totalsLabel: 'TỔNG CỘNG',
     });
-  }, [statusFilter, truckFilter, customerFilter, debouncedSearch, listDateFrom, listDateTo]);
+  }, [statusFilter, truckFilter, customerFilter, debouncedSearch, listDateFrom, listDateTo, showRevenue]);
 
   // ── Table instance ──
   const quickEditState = useRef({ selectedIds, drafts: quickDrafts, errors: quickErrors }).current;
@@ -397,7 +399,8 @@ export default function TripListPage() {
     copyingPlanId,
     onCopyPlan: canCopyPlan ? handleCopyPlan : undefined,
     detailState,
-  }), [canCopyPlan, canEditRevenue, copyingPlanId, detailState, handleCopyPlan, handleDraftChange, handleToggleSelect, quickEdit, quickEditState, warnThreshold]);
+    canViewRevenue: showRevenue,
+  }), [canCopyPlan, canEditRevenue, copyingPlanId, detailState, handleCopyPlan, handleDraftChange, handleToggleSelect, quickEdit, quickEditState, showRevenue, warnThreshold]);
   const tableInstance = useReactTable({
     data: table.rows,
     columns,
@@ -432,17 +435,16 @@ export default function TripListPage() {
   const todayLabel = `Tháng ${month}/${year}`;
 
   return (
-    <div ref={rootRef} className={`trip-list-page${quickEdit ? ' quick-edit-mode' : ''}`} style={{ paddingBottom: 40 }}>
+    <div ref={rootRef} className={`trip-list-page${quickEdit ? ' quick-edit-mode' : ''}${!showRevenue ? ' no-revenue' : ''}`} style={{ paddingBottom: 40 }}>
       <Breadcrumbs
         className="trip-list-page__crumbs"
         items={[
-          { label: 'Tổng quan', to: '/dashboard' },
+          ...(showRevenue ? [{ label: 'Tổng quan', to: '/dashboard' }] : []),
           { label: 'Kế hoạch vận chuyển' },
         ]}
         renderLink={(to, children) => <a onClick={() => navigate(to)} style={{ cursor: 'pointer' }}>{children}</a>}
       />
-      <TripListHero todayLabel={todayLabel} statusCounts={statusCounts} summary={summary} quickEdit={quickEdit} toggleQuickEdit={toggleQuickEdit} handleExport={handleExport} onAdd={() => navigate('/trips/new')} warnThreshold={warnThreshold} month={month} />
-
+      <TripListHero todayLabel={todayLabel} statusCounts={statusCounts} summary={summary} quickEdit={quickEdit} toggleQuickEdit={toggleQuickEdit} handleExport={handleExport} onAdd={() => navigate('/trips/new')} warnThreshold={warnThreshold} month={month} canViewRevenue={showRevenue} />
       <TripFiltersBar
         statusCounts={statusCounts}
         statusFilter={statusFilter}
@@ -533,8 +535,8 @@ export default function TripListPage() {
                   to={quickEdit ? undefined : `/trips/${row.original.id}`}
                   state={detailState}
                   onClick={quickEdit ? () => handleToggleSelect(row.original.id) : undefined}
-                  className={`table-row${quickEdit ? ' quick-edit-row' : ''}${selectedIds.has(row.original.id) ? ' selected' : ''}${!isEditableInQuickMode(row.original) ? ' locked' : ''}${isTripToday(row.original.departureDate) ? ' table-row--today' : ''}${getMissingPlanFields(row.original).length > 0 ? ' table-row--missing' : ''}`}
-                  style={tripRowStyle(row.original) as CSSProperties}
+                  className={`table-row${quickEdit ? ' quick-edit-row' : ''}${selectedIds.has(row.original.id) ? ' selected' : ''}${!isEditableInQuickMode(row.original) ? ' locked' : ''}${isTripToday(row.original.departureDate) ? ' table-row--today' : ''}${getMissingPlanFields(row.original, { includeRevenue: showRevenue }).length > 0 ? ' table-row--missing' : ''}`}
+                  style={tripRowStyle(row.original, { includeRevenue: showRevenue }) as CSSProperties}
                 >
                   {row.getVisibleCells().map((cell) => {
                     return (
@@ -568,10 +570,11 @@ export default function TripListPage() {
                     key={trip.id}
                     trip={trip}
                     warnThreshold={warnThreshold}
-                    style={tripRowStyle(trip) as CSSProperties}
+                    style={tripRowStyle(trip, { includeRevenue: showRevenue }) as CSSProperties}
                     copyingPlan={copyingPlanId === trip.id}
                     onCopyPlan={canCopyPlan ? handleCopyPlan : undefined}
                     detailState={detailState}
+                    canViewRevenue={showRevenue}
                   />
                 );
               }
@@ -584,8 +587,9 @@ export default function TripListPage() {
                   selected={selectedIds.has(trip.id)}
                   editable={isEditableInQuickMode(trip)}
                   canEditRevenue={canEditRevenue}
+                  canViewRevenue={showRevenue}
                   error={quickErrors[trip.id]}
-                  style={tripRowStyle(trip) as CSSProperties}
+                  style={tripRowStyle(trip, { includeRevenue: showRevenue }) as CSSProperties}
                   onToggleSelect={handleToggleSelect}
                   onDraftChange={handleDraftChange}
                 />

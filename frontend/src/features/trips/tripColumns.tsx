@@ -52,6 +52,7 @@ export interface TripRowActions {
   copyingPlanId?: number | null;
   onCopyPlan?: (tripId: number) => void;
   detailState?: unknown;
+  canViewRevenue?: boolean;
 }
 
 function isQuickEditable(trip: TripDetail): boolean {
@@ -128,6 +129,7 @@ export function buildTripColumns(
   quickEdit?: TripQuickEditOptions,
   actions?: TripRowActions,
 ): ColumnDef<TripDetail>[] {
+  const showRevenue = actions?.canViewRevenue ?? true;
   const quickColumns: ColumnDef<TripDetail>[] = quickEdit?.enabled ? [
     {
       id: 'select',
@@ -160,8 +162,8 @@ export function buildTripColumns(
         const trip = row.original;
         const customerName = trip.customer?.name ?? '—';
         const tripCode = buildTripCode(trip);
-        const missingIndicators = getMissingIndicators(trip);
-        const missingFields = getMissingPlanFields(trip);
+        const missingIndicators = getMissingIndicators(trip, { includeRevenue: showRevenue });
+        const missingFields = getMissingPlanFields(trip, { includeRevenue: showRevenue });
         const copyingThisPlan = actions?.copyingPlanId === trip.id;
         return (
           <div className="trip-col">
@@ -494,15 +496,15 @@ export function buildTripColumns(
         return moneyCell(road);
       },
     },
-    {
+    ...(showRevenue ? [{
       id: 'revenue',
       // Reader sees the ex-VAT revenue the "LN gộp tạm tính" column is computed on,
       // with the VAT-inclusive contract value as a labeled memo; the quick
       // editor types that contract value (the same figure the trip form
       // stores), so the header names the basis per mode (kanban 101026203100).
       header: quickEdit?.enabled ? 'Doanh thu (gồm VAT)' : 'Doanh thu (chưa VAT)',
-      accessorFn: (row) => getTripDisplayRevenue(row),
-      cell: ({ row }) => {
+      accessorFn: (row: TripDetail) => getTripDisplayRevenue(row),
+      cell: ({ row }: { row: { original: TripDetail } }) => {
         const trip = row.original;
         const basis = getTripRevenueBasis(trip);
         const revenue = getTripDisplayRevenue(trip);
@@ -533,7 +535,7 @@ export function buildTripColumns(
           </div>
         );
       },
-    },
+    } satisfies ColumnDef<TripDetail>] : []),
     ...(quickEdit?.enabled ? [{
       id: 'driverSalary',
       header: 'Lương chuyến',
@@ -584,11 +586,11 @@ export function buildTripColumns(
         );
       },
     },
-    {
+    ...(showRevenue ? [{
       id: 'grossProfit',
       header: 'LN gộp tạm tính',
-      accessorFn: (row) => getTripDisplayGrossProfit(row),
-      cell: ({ row }) => {
+      accessorFn: (row: TripDetail) => getTripDisplayGrossProfit(row),
+      cell: ({ row }: { row: { original: TripDetail } }) => {
         const trip = row.original;
         const grossProfit = getTripDisplayGrossProfit(trip);
         const marginPct = getTripDisplayMarginPct(trip);
@@ -603,7 +605,7 @@ export function buildTripColumns(
           </div>
         );
       },
-    },
+    } satisfies ColumnDef<TripDetail>] : []),
     {
       id: 'status',
       header: 'Trạng thái',
@@ -628,9 +630,9 @@ export function buildTripColumns(
 }
 
 /** Computes the per-row CSS variable bag used by the page for stripe colors. */
-export function tripRowStyle(trip: TripDetail): Record<string, string> {
-  const completeness = getDataCompleteness(trip);
-  const missingFields = getMissingPlanFields(trip);
+export function tripRowStyle(trip: TripDetail, opts?: { includeRevenue?: boolean }): Record<string, string> {
+  const completeness = getDataCompleteness(trip, opts);
+  const missingFields = getMissingPlanFields(trip, opts);
   return {
     '--strip-top': TRIP_STATUS_COLORS[trip.status],
     // A row that still needs information gets the red strip half — the app

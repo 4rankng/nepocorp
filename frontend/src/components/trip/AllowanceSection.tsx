@@ -1,5 +1,5 @@
 import React from "react";
-import { canEditTripRevenue, computeDriverRoadAllowance, computeRoadAllowance, computeTripDriverSalary } from "@tingting/shared";
+import { canEditTripRevenue, canViewRevenue, computeDriverRoadAllowance, computeRoadAllowance, computeTripDriverSalary } from "@tingting/shared";
 import { useAuth } from "../../hooks/useAuth";
 import { useTripFormContext } from "../../hooks/useTripFormContext";
 import { InputWithPrefix } from "./InputWithPrefix";
@@ -8,6 +8,7 @@ import "./AllowanceSection.css";
 export function AllowanceSection() {
   const auth = useAuth();
   const canEditRevenue = auth?.user ? canEditTripRevenue(auth.user.role) : true;
+  const showRevenue = auth?.user ? canViewRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   const {
     tollsDiscount, setTollsDiscount,
@@ -47,7 +48,7 @@ export function AllowanceSection() {
   return (
     <div className="as-section">
       <div className="as-section-heading">
-        <span className="typo-eyebrow">Chi phí đường bộ & Doanh thu</span>
+        <span className="typo-eyebrow">{showRevenue ? 'Chi phí đường bộ & Doanh thu' : 'Chi phí đường bộ & Lương'}</span>
       </div>
 
       <div className="as-row">
@@ -195,61 +196,65 @@ export function AllowanceSection() {
         </div>
       </div>
 
-      <div className="as-row">
-        <div className="field">
-          <label className="as-field-label">Doanh thu đóng/ trả hàng (₫)</label>
-          <div className="as-input-wrapper">
+      {showRevenue && (
+        <div className="as-row">
+          <div className="field">
+            <label className="as-field-label">Doanh thu đóng/ trả hàng (₫)</label>
+            <div className="as-input-wrapper">
+              <InputWithPrefix
+                value={revenueEmptyReturn}
+                onChange={setRevenueEmptyReturn}
+                placeholder="VD: 4.200.000"
+                prefix="₫"
+                mono
+                type="money"
+                disabled={!canEditRevenue}
+              />
+              {!canEditRevenue && (
+                <div className="as-helper">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+              )}
+              {suggestedPrice !== null && (
+                <div className="as-helper">
+                  Giá gợi ý từ bảng giá: {Number(suggestedPrice).toLocaleString("vi-VN")} ₫{Number(containerCount) > 1 ? ` × ${containerCount} cont = ${(suggestedPrice * Number(containerCount)).toLocaleString("vi-VN")} ₫` : ''}
+                  {revenueEmptyReturn && Number(revenueEmptyReturn) !== suggestedPrice * Number(containerCount) && (
+                    <span className="as-inline-warning">
+                      Giá đã điều chỉnh
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="field">
+            <label className="as-field-label">Doanh thu kết hợp (₫)</label>
             <InputWithPrefix
-              value={revenueEmptyReturn}
-              onChange={setRevenueEmptyReturn}
-              placeholder="VD: 4.200.000"
+              value={revenueCombine}
+              onChange={setRevenueCombine}
+              placeholder="VD: 2.000.000"
               prefix="₫"
               mono
               type="money"
               disabled={!canEditRevenue}
             />
-            {!canEditRevenue && (
-              <div className="as-helper">Chỉ Kế toán được nhập/sửa doanh thu.</div>
-            )}
-            {suggestedPrice !== null && (
-              <div className="as-helper">
-                Giá gợi ý từ bảng giá: {Number(suggestedPrice).toLocaleString("vi-VN")} ₫{Number(containerCount) > 1 ? ` × ${containerCount} cont = ${(suggestedPrice * Number(containerCount)).toLocaleString("vi-VN")} ₫` : ''}
-                {revenueEmptyReturn && Number(revenueEmptyReturn) !== suggestedPrice * Number(containerCount) && (
-                  <span className="as-inline-warning">
-                    Giá đã điều chỉnh
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         </div>
-        <div className="field">
-          <label className="as-field-label">Doanh thu kết hợp (₫)</label>
-          <InputWithPrefix
-            value={revenueCombine}
-            onChange={setRevenueCombine}
-            placeholder="VD: 2.000.000"
-            prefix="₫"
-            mono
-            type="money"
-            disabled={!canEditRevenue}
-          />
-        </div>
-      </div>
+      )}
 
       <div className="as-row">
-        <div className="field">
-          <label className="as-field-label">Hoa hồng chi KH (₫)</label>
-          <InputWithPrefix
-            value={customerCommission}
-            onChange={setCustomerCommission}
-            placeholder="0"
-            prefix="₫"
-            mono
-            type="money"
-            disabled={!canEditRevenue}
-          />
-        </div>
+        {showRevenue && (
+          <div className="field">
+            <label className="as-field-label">Hoa hồng chi KH (₫)</label>
+            <InputWithPrefix
+              value={customerCommission}
+              onChange={setCustomerCommission}
+              placeholder="0"
+              prefix="₫"
+              mono
+              type="money"
+              disabled={!canEditRevenue}
+            />
+          </div>
+        )}
         <div className="field">
           <label className="as-field-label">Số ngày tính lương</label>
           <div className="as-input-wrapper">

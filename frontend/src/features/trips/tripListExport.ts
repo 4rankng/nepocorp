@@ -40,6 +40,40 @@ export const TRIP_LIST_EXPORT_COLUMN_TYPES: ColumnType[] = [
 // "Tổng tiền đi đường lái xe nhận" (col 11), so it must not be summed twice.
 export const TRIP_LIST_EXPORT_TOTALS_COLUMNS = [5, 8, 10, 11, 12, 13, 14, 15, 17, 18];
 
+const TRIP_LIST_REVENUE_COL_INDICES: Record<number, true> = {
+  12: true, // Doanh thu (chưa VAT)
+  13: true, // Thuế VAT đầu ra
+  14: true, // Doanh thu (gồm VAT)
+  18: true, // LN gộp tạm tính
+};
+
+export function getTripListExportSpec(includeRevenue = true): {
+  headers: string[];
+  columnTypes: ColumnType[];
+  totalsColumns: number[];
+  buildRows: (allTrips: TripListRow[]) => (string | number)[][];
+} {
+  if (includeRevenue) {
+    return {
+      headers: TRIP_LIST_EXPORT_HEADERS,
+      columnTypes: TRIP_LIST_EXPORT_COLUMN_TYPES,
+      totalsColumns: TRIP_LIST_EXPORT_TOTALS_COLUMNS,
+      buildRows: buildTripListExportRows,
+    };
+  }
+  const keepIndices = TRIP_LIST_EXPORT_HEADERS
+    .map((_, idx) => idx)
+    .filter((idx) => !TRIP_LIST_REVENUE_COL_INDICES[idx]);
+  const indexMap = new Map<number, number>(keepIndices.map((oldIdx, newIdx) => [oldIdx, newIdx]));
+  return {
+    headers: keepIndices.map((idx) => TRIP_LIST_EXPORT_HEADERS[idx]),
+    columnTypes: keepIndices.map((idx) => TRIP_LIST_EXPORT_COLUMN_TYPES[idx]),
+    totalsColumns: TRIP_LIST_EXPORT_TOTALS_COLUMNS
+      .map((oldIdx) => indexMap.get(oldIdx))
+      .filter((idx): idx is number => idx !== undefined),
+    buildRows: (allTrips) => buildTripListExportRows(allTrips).map((row) => keepIndices.map((idx) => row[idx])),
+  };
+}
 export function buildTripListExportSubtitle(filters: {
   dateFrom?: string;
   dateTo?: string;

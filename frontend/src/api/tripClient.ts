@@ -94,7 +94,7 @@ export const tripClient = {
       totalKm: number;
       totalFuel: number;
       totalRoad: number;
-      totalRevenue: number;
+      totalRevenue?: number;
       missingFuel: number;
       avgPer100: number;
       truckOptions: Array<{ id: number; licensePlate: string }>;

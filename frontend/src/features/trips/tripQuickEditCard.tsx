@@ -11,7 +11,7 @@ import {
   STATUS_PILL_CLASS,
 } from './tripHelpers';
 
-export function QuickEditTripSummary({ trip }: { trip: TripDetail }) {
+export function QuickEditTripSummary({ trip, canViewRevenue = true }: { trip: TripDetail; canViewRevenue?: boolean }) {
   // Quick-edit runs on the same display basis as the list: the cost and LN
   // gộp figures reconcile, while the Doanh thu input above edits the stored
   // contract (gồm VAT) value (kanban 101026203100).
@@ -37,15 +37,17 @@ export function QuickEditTripSummary({ trip }: { trip: TripDetail }) {
           </div>
         ) : null}
       </div>
-      <div>
-        <span title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
-        <b className={grossProfit < 0 ? 'money-loss' : ''}>{grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}</b>
-        {grossProfit > 0 && marginPct !== null && (
-          <div className="quick-card-cost-details">
-            <span title="Trên doanh thu chưa VAT">Biên LN {marginPct.toFixed(1).replace('.', ',')}%</span>
-          </div>
-        )}
-      </div>
+      {canViewRevenue && (
+        <div>
+          <span title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
+          <b className={grossProfit < 0 ? 'money-loss' : ''}>{grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}</b>
+          {grossProfit > 0 && marginPct !== null && (
+            <div className="quick-card-cost-details">
+              <span title="Trên doanh thu chưa VAT">Biên LN {marginPct.toFixed(1).replace('.', ',')}%</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -65,6 +67,7 @@ export function TripQuickEditMobileCard({
   selected,
   editable,
   canEditRevenue = true,
+  canViewRevenue = true,
   error,
   style,
   onToggleSelect,
@@ -75,6 +78,7 @@ export function TripQuickEditMobileCard({
   selected: boolean;
   editable: boolean;
   canEditRevenue?: boolean;
+  canViewRevenue?: boolean;
   error?: string;
   style: CSSProperties;
   onToggleSelect: (tripId: number) => void;
@@ -82,6 +86,9 @@ export function TripQuickEditMobileCard({
 }) {
   const routeLabel = trip.route?.name ?? '—';
   const pillClass = STATUS_PILL_CLASS[trip.status] ?? 'pill-moi';
+  const visibleFields = canViewRevenue
+    ? QUICK_EDIT_FIELDS
+    : QUICK_EDIT_FIELDS.filter((field) => field.key !== 'revenue');
 
   return (
     <div
@@ -109,7 +116,7 @@ export function TripQuickEditMobileCard({
       <div className="trip-mcard__route">{routeLabel}</div>
 
       <div className="quick-card-grid">
-        {QUICK_EDIT_FIELDS.map((field) => {
+        {visibleFields.map((field) => {
           const fieldEditable = editable && (field.key !== 'revenue' || canEditRevenue);
           return (
             <label key={field.key} className="quick-card-field">
@@ -129,7 +136,7 @@ export function TripQuickEditMobileCard({
         })}
       </div>
 
-      <QuickEditTripSummary trip={trip} />
+      <QuickEditTripSummary trip={trip} canViewRevenue={canViewRevenue} />
       {error && <div className="quick-card-error">{error}</div>}
     </div>
   );

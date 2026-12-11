@@ -21,9 +21,10 @@ export interface TripMobileCardProps {
   copyingPlan?: boolean;
   onCopyPlan?: (tripId: number) => void;
   detailState?: unknown;
+  canViewRevenue?: boolean;
 }
 
-export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopyPlan, detailState }: TripMobileCardProps) {
+export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopyPlan, detailState, canViewRevenue = true }: TripMobileCardProps) {
   const cons = calcConsumption(trip);
   const route = splitRoute(trip.route?.name);
   const isCanceled = trip.status === TripStatus.CANCELED;
@@ -41,8 +42,8 @@ export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopy
   const grossProfit = getTripDisplayGrossProfit(trip);
   const marginPct = getTripDisplayMarginPct(trip);
   const ancillaryCosts = getAncillaryTripCostBreakdown(trip);
-  const missingIndicators = getMissingIndicators(trip);
-  const missingPlanFields = getMissingPlanFields(trip);
+  const missingIndicators = getMissingIndicators(trip, { includeRevenue: canViewRevenue });
+  const missingPlanFields = getMissingPlanFields(trip, { includeRevenue: canViewRevenue });
   const tripIsToday = isTripToday(trip.departureDate);
   const tripContainers: TripListContainer[] = (trip as TripListRow).containers ?? [];
   const typeCodes = Array.from(new Set(tripContainers.map((c) => c.containerTypeCode || c.containerTypeName).filter(Boolean)));
@@ -163,17 +164,19 @@ export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopy
             {road > 0 ? `${formatMoney(road)} ₫` : '—'}
           </span>
         </div>
-        <div className="mm">
-          <span className="lab" title="Doanh thu (chưa VAT)">Doanh thu (chưa VAT)</span>
-          <span className={revenue > 0 ? 'val' : 'val empty'}>
-            {revenue > 0 ? `${formatMoney(revenue)} ₫` : '—'}
-          </span>
-          {revenueBasis.vatAmount > 0 && (
-            <span className="trip-mcard__cost-details">
-              <span>gồm VAT: {formatMoney(revenueBasis.contract)} ₫</span>
+        {canViewRevenue && (
+          <div className="mm">
+            <span className="lab" title="Doanh thu (chưa VAT)">Doanh thu (chưa VAT)</span>
+            <span className={revenue > 0 ? 'val' : 'val empty'}>
+              {revenue > 0 ? `${formatMoney(revenue)} ₫` : '—'}
             </span>
-          )}
-        </div>
+            {revenueBasis.vatAmount > 0 && (
+              <span className="trip-mcard__cost-details">
+                <span>gồm VAT: {formatMoney(revenueBasis.contract)} ₫</span>
+              </span>
+            )}
+          </div>
+        )}
         <div className="mm">
           <span className="lab">Tổng chi phí</span>
           <span className={totalCost > 0 ? 'val' : 'val empty'}>
@@ -192,17 +195,19 @@ export function TripMobileCard({ trip, warnThreshold, style, copyingPlan, onCopy
             </span>
           )}
         </div>
-        <div className="mm">
-          <span className="lab" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
-          <span className={grossProfit !== 0 ? `val${grossProfit < 0 ? ' warn' : ''}` : 'val empty'}>
-            {grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}
-          </span>
-          {grossProfit > 0 && marginPct !== null && (
-            <span className="trip-mcard__cost-details">
-              <span title="Trên doanh thu chưa VAT">Biên LN {marginPct.toFixed(1).replace('.', ',')}%</span>
+        {canViewRevenue && (
+          <div className="mm">
+            <span className="lab" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">LN gộp tạm tính</span>
+            <span className={grossProfit !== 0 ? `val${grossProfit < 0 ? ' warn' : ''}` : 'val empty'}>
+              {grossProfit !== 0 ? `${formatMoney(grossProfit)} ₫` : '—'}
             </span>
-          )}
-        </div>
+            {grossProfit > 0 && marginPct !== null && (
+              <span className="trip-mcard__cost-details">
+                <span title="Trên doanh thu chưa VAT">Biên LN {marginPct.toFixed(1).replace('.', ',')}%</span>
+              </span>
+            )}
+          </div>
+        )}
         <div className="mm">
           <span className="lab">Dầu</span>
           <span className={cons ? 'val' : 'val empty'}>

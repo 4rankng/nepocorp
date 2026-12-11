@@ -9,6 +9,7 @@
 // COMPLETED, version-guarded optimistic concurrency — stays in one place.
 // No posting rules are added or changed here.
 
+import type { Writable } from 'stream';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
@@ -733,6 +734,8 @@ interface LedgerExportColumn {
   width: number;
   /** 'money' renders numbers with #,##0; other values render as text. */
   kind?: 'money';
+  /** True for customer-facing revenue / profit columns hidden from OPS roles. */
+  revenueOnly?: boolean;
   value: (row: LedgerRow) => string | number | null;
 }
 
@@ -746,7 +749,7 @@ const LEDGER_KM_COLUMNS: Array<{ loadingType: LoadingType; sequence: number; hea
 
 function rollupSell(row: LedgerRow, expenseType: string): string | null {
   const entry = row.expenseRollup.find(r => r.expenseType === expenseType);
-  return entry && Number(entry.sellTotal) !== 0 ? entry.sellTotal : null;
+  return entry && entry.sellTotal != null && Number(entry.sellTotal) !== 0 ? entry.sellTotal : null;
 }
 
 function legKm(row: LedgerRow, loadingType: LoadingType, sequence: number): number | null {
@@ -786,13 +789,14 @@ const LEDGER_EXPORT_COLUMNS: LedgerExportColumn[] = [
   { header: 'Điểm đến 2', width: 16, value: r => r.legs[1]?.destination ?? null },
   { header: 'Điểm đến 3', width: 16, value: r => r.legs[2]?.destination ?? null },
   { header: 'Tên hàng', width: 16, value: r => r.cargoTypeName },
-  { header: 'Cước VC', width: 13, kind: 'money', value: r => r.revenue },
-  { header: 'Phí nâng hạ', width: 13, kind: 'money', value: r => rollupSell(r, ANCILLARY_EXPENSE_TYPES[0]) },
-  { header: 'Phí xếp hạ', width: 13, kind: 'money', value: r => rollupSell(r, ANCILLARY_EXPENSE_TYPES[1]) },
+  { header: 'Cước VC', width: 13, kind: 'money', revenueOnly: true, value: r => r.revenue ?? null },
+  { header: 'Phí nâng hạ', width: 13, kind: 'money', revenueOnly: true, value: r => rollupSell(r, ANCILLARY_EXPENSE_TYPES[0]) },
+  { header: 'Phí xếp hạ', width: 13, kind: 'money', revenueOnly: true, value: r => rollupSell(r, ANCILLARY_EXPENSE_TYPES[1]) },
   {
     header: 'Phí khác',
     width: 13,
     kind: 'money',
+    revenueOnly: true,
     value: (r) => {
       const named = new Set<string>([ANCILLARY_EXPENSE_TYPES[0], ANCILLARY_EXPENSE_TYPES[1]]);
       const others = r.expenseRollup
@@ -819,7 +823,7 @@ const LEDGER_EXPORT_COLUMNS: LedgerExportColumn[] = [
   { header: 'Số dư TU', width: 13, kind: 'money', value: r => r.outstandingAdvance },
   { header: 'Hoàn ứng', width: 18, value: r => joinNonEmpty(r.settlements.map(st => st.code)) },
   { header: 'Tổng chi phí', width: 14, kind: 'money', value: r => r.totalCost },
-  { header: '(LN gộp tạm tính)', width: 14, kind: 'money', value: r => r.grossProfit },
+  { header: '(LN gộp tạm tính)', width: 14, kind: 'money', revenueOnly: true, value: r => r.grossProfit ?? null },
   {
     header: 'Trạng thái',
     width: 12,
@@ -831,7 +835,11 @@ const LEDGER_EXPORT_COLUMNS: LedgerExportColumn[] = [
  * Export the ledger for a date range as one worksheet in the master sheet's
  * column order. Unknown values stay blank cells (never 0) to match the sheet.
  */
-export async function exportLedgerXlsx(filter: LedgerQueryInput, writable: import('stream').Writable): Promise<boolean> {
+export async function exportLedgerXlsx(
+  filter: LedgerQueryInput,
+  writable: Writable,
+  options?: { includeRevenue?: boolean },
+): Promise<boolean> {
   // Page through the range so exports are not capped at one page size.
   const pageSize = 500;
   const maxRows = 5000;
@@ -850,9 +858,13 @@ export async function exportLedgerXlsx(filter: LedgerQueryInput, writable: impor
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Kế hoạch vận chuyển');
 
-  sheet.columns = LEDGER_EXPORT_COLUMNS.map(col => ({ key: col.header, width: col.width }));
+  const columns = options?.includeRevenue === false
+    ? LEDGER_EXPORT_COLUMNS.filter((col) => !col.revenueOnly)
+    : LEDGER_EXPORT_COLUMNS;
+
+  sheet.columns = columns.map(col => ({ key: col.header, width: col.width }));
   const headerRow = sheet.getRow(1);
-  LEDGER_EXPORT_COLUMNS.forEach((col, i) => {
+  columns.forEach((col, i) => {
     const cell = headerRow.getCell(i + 1);
     cell.value = col.header;
     cell.font = { bold: true };
@@ -863,7 +875,7 @@ export async function exportLedgerXlsx(filter: LedgerQueryInput, writable: impor
   headerRow.commit();
 
   for (const row of rows) {
-    const values = LEDGER_EXPORT_COLUMNS.map((col) => {
+    const values = columns.map((col) => {
       const raw = col.value(row);
       if (raw == null || raw === '') return null;
       if (col.kind === 'money') {

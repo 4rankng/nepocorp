@@ -77,7 +77,6 @@ export default function ForwarderTripDetailPage() {
   const [expenseForm, setExpenseForm] = useState<ExpenseFormState>({
     expenseType: 'LIFTING' as string,
     buyAmount: '',
-    sellAmount: '',
     settlementMethod: 'FORWARDER_ADVANCE' as 'FORWARDER_ADVANCE' | 'COMPANY_DIRECT',
     supplierId: '',
     tripContainerId: '',
@@ -227,7 +226,6 @@ export default function ForwarderTripDetailPage() {
           setExpenseForm({
             expenseType: 'LIFTING',
             buyAmount: '',
-            sellAmount: '',
             settlementMethod: 'FORWARDER_ADVANCE',
             supplierId: '',
             tripContainerId: '',
@@ -273,7 +271,6 @@ export default function ForwarderTripDetailPage() {
     setExpenseForm({
       expenseType: exp.expenseType,
       buyAmount: String(exp.buyAmount),
-      sellAmount: String(exp.sellAmount ?? ''),
       settlementMethod: exp.settlementMethod === 'COMPANY_DIRECT' ? 'COMPANY_DIRECT' : 'FORWARDER_ADVANCE',
       supplierId: exp.supplierId ? String(exp.supplierId) : '',
       tripContainerId: exp.tripContainerId ? String(exp.tripContainerId) : '',

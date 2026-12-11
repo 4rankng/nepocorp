@@ -10,10 +10,11 @@ interface ExternalCarrierCardProps {
   driverName: string | null;
   driverPhone: string | null;
   freightCost: number | null;
+  canViewRevenue?: boolean;
 }
 
 export function ExternalCarrierCard({
-  derived, carrierName, plateNumber, driverName, driverPhone, freightCost,
+  derived, carrierName, plateNumber, driverName, driverPhone, freightCost, canViewRevenue = true,
 }: ExternalCarrierCardProps) {
   const { externalMargin } = derived;
 
@@ -52,7 +53,7 @@ export function ExternalCarrierCard({
               <div className="val mono">{freightCost != null ? <Money value={freightCost} /> : '—'}</div>
             </div>
           </div>
-          {externalMargin !== null && (
+          {canViewRevenue && externalMargin !== null && (
             <div className="info-row">
               <span className="ri"><TrendingUp size={17} /></span>
               <div className="info-meta">

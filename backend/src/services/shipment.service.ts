@@ -16,6 +16,7 @@ import {
   deriveShipmentCodeShortName,
   shipmentCodePrefix,
   shipmentCodeSeqRe,
+  canViewRevenue,
   canWriteShipmentCostDirection,
   FeeGroup,
   LotFeeStatus,
@@ -266,15 +267,19 @@ async function assertCostNotOnDebitNote(costId: number): Promise<void> {
 
 export async function getShipmentDetail(id: number, role?: Role | null) {
   const shipment = await getShipmentById(id);
+  const showRevenue = canViewRevenue(role);
+  const showBilling = canSeeBillingDocuments(role);
   const [documents, costs, profit, billingDocuments, trips] = await Promise.all([
     db.select().from(s.shipmentDocuments)
       .where(eq(s.shipmentDocuments.shipmentId, id))
       .orderBy(desc(s.shipmentDocuments.createdAt), desc(s.shipmentDocuments.id)),
     db.select().from(s.shipmentCosts)
-      .where(eq(s.shipmentCosts.shipmentId, id))
+      .where(showRevenue
+        ? eq(s.shipmentCosts.shipmentId, id)
+        : and(eq(s.shipmentCosts.shipmentId, id), eq(s.shipmentCosts.direction, 'SUPPLIER')))
       .orderBy(desc(s.shipmentCosts.incurredDate), desc(s.shipmentCosts.id)),
     computeProfit(id),
-    canSeeBillingDocuments(role) ? db.select({
+    showBilling ? db.select({
       id: s.billingDocuments.id,
       type: s.billingDocuments.type,
       entityType: s.billingDocuments.entityType,
@@ -310,11 +315,17 @@ export async function getShipmentDetail(id: number, role?: Role | null) {
       .where(and(eq(s.trips.shipmentId, id), isNull(s.trips.deletedAt)))
       .orderBy(desc(s.trips.departureDate), desc(s.trips.id)),
   ]);
+  const costSummary = {
+    payTotal: profit.payTotal,
+    tripCosts: profit.tripCosts,
+    linkedTripCount: profit.linkedTripCount,
+  };
   return {
     ...shipment,
     documents: documents.map(toShipmentDocument),
     costs: costs.map(toShipmentCost),
-    profit,
+    ...(showRevenue ? { profit } : {}),
+    costSummary,
     billingDocuments: billingDocuments.map((doc) => ({
       ...doc,
       totalInclVat: Number(doc.totalInclVat),
@@ -322,10 +333,19 @@ export async function getShipmentDetail(id: number, role?: Role | null) {
       createdAt: iso(doc.createdAt),
     })),
     trips: trips.map((trip) => ({
-      ...trip,
+      id: trip.id,
+      tripCode: trip.tripCode,
+      status: trip.status,
+      departureDate: trip.departureDate,
+      plate: trip.plate,
       totalCost: trip.totalCost != null ? Number(trip.totalCost) : null,
-      revenue: trip.revenue != null ? Number(trip.revenue) : null,
-      grossProfit: trip.grossProfit != null ? Number(trip.grossProfit) : null,
+      carrierType: trip.carrierType,
+      ...(showRevenue
+        ? {
+            revenue: trip.revenue != null ? Number(trip.revenue) : null,
+            grossProfit: trip.grossProfit != null ? Number(trip.grossProfit) : null,
+          }
+        : {}),
     })),
   };
 }
@@ -722,11 +742,13 @@ export async function getLotCostRegister(shipmentId: number, role?: Role | null)
   // roles outside the billing-documents policy, exactly like the embedded
   // notes in getShipmentDetail. Null status → the lô page renders a neutral
   // dash in the Trạng thái column.
+  const showRevenue = canViewRevenue(role);
   const showBillingStatus = canSeeBillingDocuments(role);
 
   // Raw select: the exists() probe joins billing lines/documents by explicit
   // table names — drizzle's column interpolation renders unqualified "id"
   // here, which binds to the sub-select's own bdl.id instead of shipment_costs.
+  const directionClause = showRevenue ? sql`` : sql`and sc.direction = 'SUPPLIER'`;
   const costRowsResult = await db.execute(sql`
     select sc.id, sc.cost_type, sc.direction, sc.service_mode, sc.description,
            sc.currency, sc.fx_amount, sc.exchange_rate, sc.amount, sc.vat_rate,
@@ -743,6 +765,7 @@ export async function getLotCostRegister(shipmentId: number, role?: Role | null)
     from shipment_costs sc
     left join suppliers sup on sup.id = sc.supplier_id
     where sc.shipment_id = ${shipmentId}
+      ${directionClause}
     order by sc.incurred_date, sc.id
   `);
   const costs = (costRowsResult as unknown as Array<{
@@ -818,9 +841,13 @@ export async function getLotCostRegister(shipmentId: number, role?: Role | null)
       group,
       label: FEE_GROUP_LABELS[group],
       rows: groupRows,
-      collectTotal: billable
-        .filter((row) => row.direction === 'CUSTOMER')
-        .reduce((sum, row) => sum + row.amount, 0),
+      ...(showRevenue
+        ? {
+            collectTotal: billable
+              .filter((row) => row.direction === 'CUSTOMER')
+              .reduce((sum, row) => sum + row.amount, 0),
+          }
+        : {}),
       payTotal: billable
         .filter((row) => row.direction === 'SUPPLIER')
         .reduce((sum, row) => sum + row.amount, 0),
@@ -837,9 +864,13 @@ export async function getLotCostRegister(shipmentId: number, role?: Role | null)
     groups,
     truckTransfer: truckTransferRows(linkedTrips),
     totals: {
-      collect: billable
-        .filter((row) => row.direction === 'CUSTOMER')
-        .reduce((sum, row) => sum + row.amount, 0),
+      ...(showRevenue
+        ? {
+            collect: billable
+              .filter((row) => row.direction === 'CUSTOMER')
+              .reduce((sum, row) => sum + row.amount, 0),
+          }
+        : {}),
       pay: billable
         .filter((row) => row.direction === 'SUPPLIER')
         .reduce((sum, row) => sum + row.amount, 0),

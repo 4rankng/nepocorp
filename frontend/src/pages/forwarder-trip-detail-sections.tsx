@@ -152,11 +152,6 @@ export function ForwarderExpenseRow({ exp, expenseTypeOptions: forwarderExpenseT
                       <div style={{ fontWeight: 600, fontSize: 'var(--fs-body)', fontVariantNumeric: 'tabular-nums' }}>
                         {formatCurrency(exp.buyAmount)}
                       </div>
-                      {Number(exp.sellAmount) > 0 && (
-                        <div style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.35, color: 'var(--fg-3)', fontVariantNumeric: 'tabular-nums' }}>
-                          Báo khách: {formatCurrency(exp.sellAmount)}
-                        </div>
-                      )}
                       {exp.settlementMethod === 'COMPANY_DIRECT' && (
                         <div style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.35, color: 'var(--fg-3)' }}>Công ty trả</div>
                       )}

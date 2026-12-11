@@ -7,7 +7,6 @@ import { containerDisplayName, type ForwarderExpenseContainer } from './forwarde
 export interface ExpenseFormState {
   expenseType: string;
   buyAmount: string;
-  sellAmount: string;
   settlementMethod: 'FORWARDER_ADVANCE' | 'COMPANY_DIRECT';
   supplierId: string;
   tripContainerId: string;
@@ -88,23 +87,6 @@ export function ForwarderExpenseForm({
                   {errors.buyAmount}
                 </span>
               )}
-            </FormGroup>
-
-            <FormGroup
-              label="Giá bán ra (₫)"
-            >
-              <input
-                className="input"
-                type="text"
-                value={editing && Number(form.sellAmount) > 0 ? Number(form.sellAmount).toLocaleString('vi-VN') : ''}
-                placeholder="Chỉ Kế toán nhập"
-                readOnly
-                disabled
-                style={{ background: 'var(--bg-3)', color: 'var(--fg-3)' }}
-              />
-              <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.35, color: 'var(--fg-3)', display: 'block', marginTop: 2 }}>
-                Chỉ Kế toán nhập/sửa doanh thu báo khách.
-              </span>
             </FormGroup>
 
             <FormGroup label="Hình thức chi">

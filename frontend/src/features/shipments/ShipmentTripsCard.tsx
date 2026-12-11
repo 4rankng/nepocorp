@@ -12,9 +12,11 @@ import './shipment-cards.css';
 
 interface Props {
   trips: ShipmentTripRow[];
+  /** Doanh thu is revenue: the caller must pass the viewer's revenue permission. */
+  canViewRevenue: boolean;
 }
 
-export default function ShipmentTripsCard({ trips }: Props) {
+export default function ShipmentTripsCard({ trips, canViewRevenue }: Props) {
   return (
     <section className="shipment-card" data-testid="shipment-trips">
       <div className="shipment-card__head">
@@ -36,7 +38,7 @@ export default function ShipmentTripsCard({ trips }: Props) {
                 <th>Biển số</th>
                 <th>Trạng thái</th>
                 <th>Ngày chạy</th>
-                <th className="num">Doanh thu</th>
+                {canViewRevenue && <th className="num">Doanh thu</th>}
                 <th className="num">Tổng chi</th>
               </tr>
             </thead>
@@ -58,7 +60,7 @@ export default function ShipmentTripsCard({ trips }: Props) {
                     </span>
                   </td>
                   <td className="shipment-trips-table__date">{formatDatePadded(t.departureDate ?? null)}</td>
-                  <td className="num shipment-trips-table__money">{formatCurrency(t.revenue)}</td>
+                  {canViewRevenue && <td className="num shipment-trips-table__money">{formatCurrency(t.revenue ?? null)}</td>}
                   <td className="num shipment-trips-table__money">{formatCurrency(t.totalCost)}</td>
                 </tr>
               ))}

@@ -384,7 +384,7 @@ const handleSubmit = useCallback(
         departureDate: s.departureDate,
         fuelMode: s.fuelMode,
         carrierType: s.carrierType,
-        vatRate: s.vatRate,
+        ...(canEditRevenue ? { vatRate: s.vatRate } : {}),
         fuelSupplierId: null,
         // Per-trip actual pump price — only OWN trips consume fuel. Blank
         // (null) falls back to the config snapshot server-side.

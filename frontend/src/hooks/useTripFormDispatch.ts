@@ -9,10 +9,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { FuelMode, LoadingType, FUEL_PRICE_PER_LITER_FALLBACK, FUEL_LOADED_NORM_FALLBACK, FUEL_EMPTY_NORM_FALLBACK, computeTripDriverSalary, computeTripTotals } from '@tingting/shared';
+import { canViewRevenue, FuelMode, LoadingType, FUEL_PRICE_PER_LITER_FALLBACK, FUEL_LOADED_NORM_FALLBACK, FUEL_EMPTY_NORM_FALLBACK, computeTripDriverSalary, computeTripTotals } from '@tingting/shared';
 import type { ComputeTripTotalsOutput, PricingTable, TripDetail, TripLeg, PaginatedResponse } from '@tingting/shared';
 import { resolveFuelRates } from '../lib/fuel-target';
 import { useFuelConfig } from './useQueries';
+import { useAuth } from './useAuth';
 import { tripClient } from '../api/tripClient';
 import { configClient } from '../api/configClient';
 import { qk } from '../api/keys';
@@ -85,8 +86,9 @@ export interface UseTripFormDispatchReturn {
 
 export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripFormDispatchReturn {
   const { state: s, options, isEditMode, existingTrip } = params;
+  const { user } = useAuth();
+  const showRevenue = user ? canViewRevenue(user.role) : true;
   const lastPopulatedTripId = useRef<number | undefined>(undefined);
-
   // Fuel-allocation reseeds need the live supplier catalog so the reseeded
   // rows already carry the standard catalog points.
   const { data: catalogData } = useCatalogs();
@@ -281,14 +283,14 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
       );
       return res;
     },
-    enabled: !!s.customerId && !!s.routeId,
+    enabled: showRevenue && !!s.customerId && !!s.routeId,
     staleTime: 5 * 60 * 1000,
   });
 
-  const suggestedPrice = pricingQuery.data?.price ?? null;
+  const suggestedPrice = showRevenue ? (pricingQuery.data?.price ?? null) : null;
 
   useEffect(() => {
-    if (pricingQuery.data !== undefined && !isEditMode) {
+    if (showRevenue && pricingQuery.data !== undefined && !isEditMode) {
       const count = resolveContainerCount(s.containerCount);
       {
         const prev = s.revenueEmptyReturn;
@@ -299,7 +301,7 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
     }
     // 's' omitted: individual s.* fields listed are the correct granularity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pricingQuery.data, s.containerCount, isEditMode]);
+  }, [showRevenue, pricingQuery.data, s.containerCount, isEditMode]);
 
   const selectedRouteData = useMemo((): RouteOption | null => {
     if (s.routeId) {

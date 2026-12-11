@@ -4,6 +4,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Plus, TrendingUp, TrendingDown, AlertTriangle } from 'lucide-react';
 import { Breadcrumbs, Alert } from '../components/shared';
 import { EmptyState } from '../design-system';
+import { canViewRevenue } from '@tingting/shared';
+import { useAuth } from '../hooks/useAuth';
 import { useDispatchData } from '../hooks/useQueries';
 import { useLiveFleet } from '../hooks/useTripQueries';
 import { useCatalogs } from '../hooks/useCatalogs';
@@ -21,6 +23,7 @@ import './DispatchPage.css';
 
 export default function DispatchPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { data, isLoading: loading, error: queryError } = useDispatchData();
   const { data: live } = useLiveFleet();
   const { rootRef } = usePageAnimations({ ready: !loading });
@@ -114,7 +117,7 @@ export default function DispatchPage() {
       <Breadcrumbs
         className="dispatch-page__crumbs"
         items={[
-          { label: 'Tổng quan', to: '/dashboard' },
+          ...(canViewRevenue(user?.role) ? [{ label: 'Tổng quan', to: '/dashboard' }] : []),
           { label: 'Điều vận' },
         ]}
         renderLink={(to, children) => (

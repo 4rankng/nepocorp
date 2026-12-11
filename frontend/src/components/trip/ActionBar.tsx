@@ -2,6 +2,8 @@ import './ActionBar.css';
 import { AlertTriangle, Check, ArrowRight, Loader2 } from 'lucide-react';
 import { useTripFormContext } from '../../hooks/useTripFormContext';
 import { isAnyUploading } from '../../hooks/useTripFormPhotos';
+import { canViewRevenue } from '@tingting/shared';
+import { useAuth } from '../../hooks/useAuth';
 
 interface ActionBarProps {
   loading?: boolean;
@@ -10,6 +12,8 @@ interface ActionBarProps {
 }
 
 export function ActionBar({ loading, onCancel, onSubmit }: ActionBarProps) {
+  const auth = useAuth();
+  const showRevenue = auth?.user ? canViewRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   const allFilled = form.requiredFieldsFilled >= form.totalRequiredFields;
   const disabled = form.submitting || isAnyUploading(form.uploading) || loading;
@@ -44,9 +48,9 @@ export function ActionBar({ loading, onCancel, onSubmit }: ActionBarProps) {
         </div>
         {/* Ước tính inline (audit Gemini 23/10): thay card 400px đầu trang. */}
         <div className="tc-action-bar__money mono">
-          <span className="tc-money"><i>DT</i> {fmt(revenue)} ₫</span>
+          {showRevenue && <span className="tc-money"><i>DT</i> {fmt(revenue)} ₫</span>}
           <span className={`tc-money${estCost > 0 ? ' tc-money--cost' : ''}`}><i>CP ước</i> {estCost > 0 ? `−${fmt(estCost)} ₫` : '—'}</span>
-          <span className={`tc-money tc-money--${profit < 0 ? 'neg' : profit > 0 ? 'pos' : 'flat'}`}><i>LN</i> {profit < 0 ? '−' : profit > 0 ? '+' : ''}{fmt(profit)} ₫</span>
+          {showRevenue && <span className={`tc-money tc-money--${profit < 0 ? 'neg' : profit > 0 ? 'pos' : 'flat'}`}><i>LN</i> {profit < 0 ? '−' : profit > 0 ? '+' : ''}{fmt(profit)} ₫</span>}
         </div>
         <div className="tc-action-bar__actions">
           <button className="btn btn--ghost" type="button" onClick={onCancel} disabled={form.submitting}>Hủy</button>

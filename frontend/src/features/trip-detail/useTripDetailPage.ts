@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { canViewRevenue } from '@tingting/shared';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../hooks/useAuth';
 import { qk } from '../../api/keys';
@@ -54,7 +55,8 @@ export function useTripDetailPage(id: string | undefined): TripDetailPageData {
   } = useTripDetail(id);
 
   const error = queryError ? 'Không thể tải thông tin lệnh vận chuyển.' : '';
-  const { data: adjustments = [] } = useTripAdjustments(trip?.id ?? 0);
+  const showRevenue = canViewRevenue(user?.role);
+  const { data: adjustments = [] } = useTripAdjustments(showRevenue ? (trip?.id ?? 0) : 0);
   const { data: fuelConfig } = useFuelConfig();
   const { data: catalogData } = useCatalogs();
 

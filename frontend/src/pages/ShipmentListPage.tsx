@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, PencilLine, Plus } from 'lucide-react';
-import { SHIPMENT_CUTOFF_WARN_DAYS } from '@tingting/shared';
+import { canViewRevenue, SHIPMENT_CUTOFF_WARN_DAYS } from '@tingting/shared';
 import type { Shipment } from '@tingting/shared';
 import { useAuth } from '../hooks/useAuth';
 import { useShipments } from '../hooks/useShipmentQueries';
@@ -92,7 +92,7 @@ export default function ShipmentListPage() {
       <Breadcrumbs
         className="shipment-list-page__crumbs"
         items={[
-          { label: 'Tổng quan', to: '/dashboard' },
+          ...(canViewRevenue(user?.role) ? [{ label: 'Tổng quan', to: '/dashboard' }] : []),
           { label: 'Lô hàng' },
         ]}
         renderLink={(to, children) => <Link to={to}>{children}</Link>}

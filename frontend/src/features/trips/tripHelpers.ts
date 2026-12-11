@@ -233,11 +233,12 @@ export interface MissingIndicator {
   label: string;
 }
 
-export function getMissingIndicators(trip: TripDetail): MissingIndicator[] {
+export function getMissingIndicators(trip: TripDetail, opts?: { includeRevenue?: boolean }): MissingIndicator[] {
   if (trip.status === TripStatus.CANCELED || trip.status === TripStatus.CREATED) return [];
+  const includeRevenue = opts?.includeRevenue ?? true;
   const missing: MissingIndicator[] = [];
   const revenue = Number(trip.revenue ?? 0);
-  if (!revenue) missing.push({ icon: Banknote, label: 'Chưa nhập doanh thu' });
+  if (includeRevenue && !revenue) missing.push({ icon: Banknote, label: 'Chưa nhập doanh thu' });
   // An external trip buys the truck and driver as one freight cost, so the
   // company supplies no fuel for it to declare.
   if (trip.carrierType !== 'EXTERNAL' && !Number(trip.fuelLiters ?? 0)) {
@@ -288,8 +289,9 @@ export function isTripToday(departureDate: string | null | undefined, now: Date 
  * chấm công (`driver_work_days` TRIP_DAY rows, counted as `attendanceDayCount`).
  * Either source satisfies the check — see `hasTripWageData`.
  */
-export function getMissingPlanFields(trip: TripDetail): string[] {
+export function getMissingPlanFields(trip: TripDetail, opts?: { includeRevenue?: boolean }): string[] {
   if (trip.status === TripStatus.CANCELED) return [];
+  const includeRevenue = opts?.includeRevenue ?? true;
 
   const containers = (trip as TripListRow).containers ?? [];
   const missing: string[] = [];
@@ -312,7 +314,7 @@ export function getMissingPlanFields(trip: TripDetail): string[] {
     missing.push('Biển số xe ngoài');
   }
   if (!containers.some((c) => (c.containerNumber ?? '').trim())) missing.push('Số container');
-  if (!Number(trip.revenue ?? 0)) missing.push('Doanh thu');
+  if (includeRevenue && !Number(trip.revenue ?? 0)) missing.push('Doanh thu');
   if (trip.carrierType !== 'EXTERNAL') {
     if (!Number(trip.fuelLiters ?? 0)) missing.push('Dầu');
     if (!Number(trip.totalRoadAllowance ?? 0)) missing.push('Tiền đi đường');
@@ -339,14 +341,15 @@ export function hasTripWageData(trip: TripDetail): boolean {
  * complete once it has revenue and the freight cost it was hired for.
  * Salary counts as present via `hasTripWageData` (NEPO-31) — keep in step.
  */
-export function getDataCompleteness(trip: TripDetail): DataCompleteness {
+export function getDataCompleteness(trip: TripDetail, opts?: { includeRevenue?: boolean }): DataCompleteness {
   if (trip.status === TripStatus.CREATED || trip.status === TripStatus.CANCELED) return 'na';
-  const revenue = Number(trip.revenue ?? 0);
+  const includeRevenue = opts?.includeRevenue ?? true;
+  const revenueOk = !includeRevenue || Number(trip.revenue ?? 0) > 0;
   if (trip.carrierType === 'EXTERNAL') {
-    return revenue > 0 && Number(trip.externalFreightCost ?? 0) > 0 ? 'complete' : 'incomplete';
+    return revenueOk && Number(trip.externalFreightCost ?? 0) > 0 ? 'complete' : 'incomplete';
   }
   const fuel = Number(trip.fuelLiters ?? 0);
   const road = Number(trip.totalRoadAllowance ?? 0);
-  if (revenue > 0 && fuel > 0 && road > 0 && hasTripWageData(trip)) return 'complete';
+  if (revenueOk && fuel > 0 && road > 0 && hasTripWageData(trip)) return 'complete';
   return 'incomplete';
 }

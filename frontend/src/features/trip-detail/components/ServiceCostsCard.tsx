@@ -6,9 +6,11 @@ interface ServiceCostsCardProps {
   tripId: number;
   readOnly: boolean;
   canEditRevenue?: boolean;
+  canViewRevenue?: boolean;
 }
 
-export function ServiceCostsCard({ tripId, readOnly, canEditRevenue = true }: ServiceCostsCardProps) {
+export function ServiceCostsCard({ tripId, readOnly, canEditRevenue = true, canViewRevenue }: ServiceCostsCardProps) {
+  const showRevenue = canViewRevenue ?? canEditRevenue;
   return (
     <section className="card service-card anim d4">
       <div className="card-head">
@@ -16,12 +18,12 @@ export function ServiceCostsCard({ tripId, readOnly, canEditRevenue = true }: Se
           <span className="hicon hicon--sm"><Receipt size={14} /></span>
           Dịch vụ đi kèm
           <span className="sub sub--inline">
-            • Lên giấy báo nợ và công nợ phải thu
+            {showRevenue ? '• Lên giấy báo nợ và công nợ phải thu' : '• Chi phí phát sinh theo chuyến'}
           </span>
         </h2>
       </div>
       <div className="card-body">
-        <AncillaryFeesCard tripId={tripId} readOnly={readOnly} canEditRevenue={canEditRevenue} />
+        <AncillaryFeesCard tripId={tripId} readOnly={readOnly} canEditRevenue={canEditRevenue} canViewRevenue={showRevenue} />
       </div>
     </section>
   );

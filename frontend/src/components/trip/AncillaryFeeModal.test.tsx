@@ -61,11 +61,13 @@ describe('AncillaryFeeModal', () => {
     expect(screen.getByPlaceholderText('dd/mm/yyyy')).toBeTruthy();
   });
 
-  it('locks Báo khách read-only when canEditRevenue is false even with hasMarkup true', () => {
-    render(<AncillaryFeeModal {...baseProps} hasMarkup={true} canEditRevenue={false} />);
-    const sellInput = screen.getByLabelText(/Báo khách/) as HTMLInputElement;
-    expect(sellInput.disabled).toBe(true);
-    expect(sellInput.value).toBe('500.000');
-    expect(screen.getByText('Chỉ Kế toán nhập/sửa')).toBeTruthy();
+  it('hides Báo khách, Chênh lệch, Báo nợ, and markup badge completely for OPS (canEditRevenue=false)', () => {
+    render(<AncillaryFeeModal {...baseProps} hasMarkup={false} canEditRevenue={false} />);
+    expect(screen.getByLabelText(/Số tiền gốc/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Báo khách/)).toBeNull();
+    expect(screen.queryByText(/Chênh lệch/)).toBeNull();
+    expect(screen.queryByText('Báo nợ')).toBeNull();
+    expect(screen.queryByText('Thu hộ đúng giá gốc')).toBeNull();
+    expect(screen.queryByText(/500\.000/)).toBeNull();
   });
 });

@@ -57,8 +57,8 @@ Chi phí chạy xe **không** nhập tay — chuyến gắn lô tự động c�
 
 | Vai trò | Lô hàng | Chứng từ | Chi phí / Doanh thu lô | Chuyến | Giấy báo nợ |
 |---|---|---|---|---|---|
-| **Ops biển** (FORWARDER) | tạo/sửa | tải lên/xóa | tạo/sửa/xóa dòng **Trả NCC** (chi phí); xem dòng **Thu khách** (không tạo/sửa/xóa) | — (chỉ xem lô) | ẩn |
-| **Điều xe** (DISPATCHER) | xem | xem | xem (chỉ đọc) | tạo/sửa chi phí, gắn lô (không sửa doanh thu) | — |
+| **Ops biển** (FORWARDER) | tạo/sửa | tải lên/xóa | tạo/sửa/xóa dòng **Trả NCC** (chi phí); dòng **Thu khách**, tổng thu khách và lợi nhuận lô **ẩn** (API không trả) | — (chỉ xem lô) | ẩn |
+| **Điều xe** (DISPATCHER) | xem | xem | chỉ xem dòng **Trả NCC**; dòng **Thu khách**, tổng thu khách và lợi nhuận lô **ẩn** | tạo/sửa chi phí, gắn lô (không xem/sửa doanh thu) | — |
 | **Kế toán** (ACCOUNTANT) | xem | xem | tạo/sửa/xóa dòng **Thu khách** (doanh thu) và **Trả NCC** (không giới hạn) | số liệu đầy đủ | **tạo + chốt** |
 | **Admin** (ADMIN) | toàn quyền | toàn quyền | toàn quyền | toàn quyền | **sửa báo nợ đã phát hành (có log audit)** |
 
@@ -70,11 +70,11 @@ Chi phí chạy xe **không** nhập tay — chuyến gắn lô tự động c�
 | Method | Path | Ghi chú |
 |---|---|---|
 | GET/POST | `/api/shipments` | danh sách (search mã lô/booking/B/L/khách) / tạo |
-| GET/PUT | `/api/shipments/:id` | chi tiết (documents, costs, trips, profit, báo nợ) / sửa |
+| GET/PUT | `/api/shipments/:id` | chi tiết (documents, costs, trips, profit, báo nợ) / sửa. OPS nhận `costs` chỉ dòng Trả NCC, `costSummary` (Chi trả NCC, Chi chạy xe), `trips[]` không có `revenue`/`grossProfit`; không có `profit` và `billingDocuments` |
 | POST/DELETE | `/api/shipments/:id/documents[/:docId]` | upload multipart / xóa |
 | GET | `/api/shipments/:id/documents/:docId/file` | tải file gốc |
 | POST/PUT/DELETE | `/api/shipments/:id/costs[/:costId]` | chi phí |
-| GET | `/api/shipments/:id/costs/register` | bảng chi phí theo lô (nhóm FeeGroup + chi chạy xe) |
+| GET | `/api/shipments/:id/costs/register` | bảng chi phí theo lô (nhóm FeeGroup + chi chạy xe). OPS chỉ nhận dòng Trả NCC, không có `collectTotal`/`totals.collect` |
 | PATCH | `/api/trips/:id/shipment` | gắn/gỡ chuyến |
 
 ## 9. QA checklist

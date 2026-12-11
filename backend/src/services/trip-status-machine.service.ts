@@ -26,8 +26,26 @@ export async function transitionTripStatus(
     if (!trip) throw new ApiError(404, 'Không tìm thấy chuyến đi');
 
     const currentStatus = trip.status as TripStatus;
+    if (
+      (targetStatus === TripStatus.IN_TRANSIT
+        || targetStatus === TripStatus.COMPLETED
+        || targetStatus === TripStatus.LOCKED
+        || targetStatus === TripStatus.CANCELED)
+      && userRole !== Role.ADMIN
+      && userRole !== Role.MANAGER
+    ) {
+      const actionLabel = targetStatus === TripStatus.IN_TRANSIT
+        ? 'xuất phát'
+        : targetStatus === TripStatus.LOCKED
+          ? 'chốt khóa'
+          : targetStatus === TripStatus.CANCELED
+            ? 'hủy'
+            : currentStatus === TripStatus.LOCKED
+              ? 'mở khóa'
+              : 'hoàn thành';
+      throw new ApiError(403, `Chỉ Quản lý hoặc Quản trị viên mới có quyền ${actionLabel} chuyến đi`);
+    }
     if (currentStatus === targetStatus) return trip; // Idempotent short-circuit
-
     /**
      * Reverse a COMPLETED trip's ledger postings. Shared by CANCEL and by
      * re-dispatching (COMPLETED → IN_TRANSIT): the next completion re-posts

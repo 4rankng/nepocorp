@@ -11,7 +11,7 @@ import { usePageAnimations } from '../hooks/animations';
 import { useBackShortcut } from '../hooks/useBackShortcut';
 import { useMonth } from '../hooks/useMonth';
 import { useAuth } from '../hooks/useAuth';
-import { canEditTripRevenue, TripStatus } from '@tingting/shared';
+import { canEditTripRevenue, canViewRevenue, TripStatus } from '@tingting/shared';
 // Feature: logic (.ts) + UI (.tsx)
 import { createTripEditReturnState, readTripListReturnState } from '../features/trips';
 import { useTripDetailPage, fuelSupplierCompletionWarning } from '../features/trip-detail';
@@ -30,6 +30,7 @@ export default function TripDetailPage() {
   const { setMonthYear } = useMonth();
   const { user } = useAuth();
   const canEditRevenue = canEditTripRevenue(user?.role);
+  const showRevenue = canViewRevenue(user?.role);
   const page = useTripDetailPage(id);
   const { rootRef } = usePageAnimations({ ready: !page.loading });
   // Only poll live GPS when this trip is actually in transit — a completed /
@@ -89,7 +90,7 @@ export default function TripDetailPage() {
       <Breadcrumbs
         className="trip-detail__crumbs"
         items={[
-          { label: 'Tổng quan', to: '/dashboard' },
+          ...(showRevenue ? [{ label: 'Tổng quan', to: '/dashboard' }] : []),
           { label: 'Kế hoạch vận chuyển', to: '/trips' },
           { label: trip.tripCode || 'Chuyến chưa có mã' },
         ]}
@@ -153,7 +154,7 @@ export default function TripDetailPage() {
           )}
 
           <div className="anim d3 tdp-card tdp-m2">
-            <ServiceCostsCard tripId={trip.id} readOnly={permissions.readOnly} canEditRevenue={canEditRevenue} />
+            <ServiceCostsCard tripId={trip.id} readOnly={permissions.readOnly} canEditRevenue={canEditRevenue} canViewRevenue={showRevenue} />
           </div>
 
           <div className="anim d3 tdp-card tdp-m3">
@@ -207,13 +208,13 @@ export default function TripDetailPage() {
               contractRevenue={derived.contractRevenue}
               vatAmount={derived.vatAmount}
               vatRate={derived.vatRate}
+              canViewRevenue={showRevenue}
             />
           </div>
 
           <div className="anim d3 tdp-card tdp-r2">
-            <FinancialCard derived={derived} customerCommission={Number(trip.customerCommission) || 0} />
+            <FinancialCard derived={derived} customerCommission={Number(trip.customerCommission) || 0} canViewRevenue={showRevenue} />
           </div>
-
           <div className="anim d4 tdp-card tdp-r3">
             <FuelCard trip={trip} derived={derived} fuelPriceConfig={fuelPriceConfig} />
           </div>
@@ -227,6 +228,7 @@ export default function TripDetailPage() {
                 driverName={trip.externalDriverName}
                 driverPhone={trip.externalDriverPhone}
                 freightCost={trip.externalFreightCost != null ? Number(trip.externalFreightCost) : null}
+                canViewRevenue={showRevenue}
               />
             </div>
           )}

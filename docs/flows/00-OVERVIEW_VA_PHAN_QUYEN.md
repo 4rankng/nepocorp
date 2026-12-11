@@ -43,7 +43,8 @@
 | **Giám đốc** | `MANAGER` | `giamdoc` / `admin123` | `/dashboard` | Quản lý vận hành, tài chính, điều vận, phân bổ lợi nhuận |
 | **Kế toán** | `ACCOUNTANT` | `ketoan` / `admin123` | `/dashboard` | Tạo/sửa chuyến, ghi nhận thanh toán, công nợ |
 | **Lái xe** | `DRIVER` | `laixe` / `admin123` | `/my-trips` | Xem lịch trình, thu nhập, phạt (chỉ đọc) |
-| **Nhân viên giao nhận** | `FORWARDER` | `giaonhan` / `admin123` | `/my-forwarder-trips` | Xem chuyến, nhập container/seal, ghi chi phí phát sinh, gán/đổi lái xe cho chuyến chưa xuất phát |
+| **Điều xe** | `DISPATCHER` | — | `/trips` | Điều vận, kế hoạch vận chuyển (tạo/sửa chi phí chuyến), xem lô; **không xem** doanh thu, lãi/lỗ, công nợ, bảng giá |
+| **Nhân viên giao nhận** | `FORWARDER` | `giaonhan` / `admin123` | `/my-forwarder-trips` | Xem chuyến, nhập container/seal, ghi chi phí phát sinh, gán/đổi lái xe cho chuyến chưa xuất phát; **không xem** doanh thu, lãi/lỗ |
 
 > **DB khôi phục từ dump prod thiếu tài khoản demo?** Chạy `pnpm --dir backend seed:qa` — chỉ tạo các tài khoản còn thiếu (mật khẩu `admin123`), không đụng tài khoản đang hoạt động.
 
@@ -84,11 +85,12 @@
 3. Nhập **Tên đăng nhập, email, hoặc số điện thoại** vào trường `identifier`
 4. Nhập **Mật khẩu** vào trường `password`
 5. Click nút **Đăng nhập** hoặc nhấn `Enter`
-6. Nếu thành công, hệ thống chuyển hướng đến trang chủ theo vai trò:
    - ADMIN/MANAGER/ACCOUNTANT → `/dashboard`
    - DRIVER → `/my-trips`
    - FORWARDER → `/my-forwarder-trips`
+   - DISPATCHER → `/trips` (điều xe không có Tổng quan tài chính; gõ thẳng `/dashboard`, `/finance`, `/profit`, `/debt`, `/ledger`, `/config` đều bị đưa về `/trips`)
 
+> **Doanh thu & lãi/lỗ chỉ dành cho ADMIN/MANAGER/ACCOUNTANT.** DISPATCHER và FORWARDER không thấy doanh thu, lợi nhuận, giá báo khách, thu khách lô, tổng giá trị lệnh trên bất kỳ màn nào (chi tiết lô, thẻ/bảng chuyến, sửa nhanh, chi tiết/sửa/tạo chuyến, cổng Giao nhận, xuất Excel); API cũng không trả các trường đó (`revenue`, `revenueEmptyReturn`, `revenueCombine`, `customerCommission`, `vatRate`, `grossProfit`, `sellAmount`, `profit`, `collectTotal`…) và trả 403 với các endpoint chỉ dùng cho màn tài chính (`/api/trips/usage-stats`, `/api/trips/:id/adjustments`, `/api/reports/*`, `/api/pricing-tables`). OPS vẫn nhập chi phí bình thường.
 **Mẹo nhanh:** Click chip tài khoản demo trên trang đăng nhập để tự động điền thông tin.
 
 #### Chi tiết API — Đăng nhập

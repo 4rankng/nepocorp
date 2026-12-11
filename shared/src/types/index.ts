@@ -365,10 +365,10 @@ export interface Trip {
   totalRoadAllowance: string | null;
   roadAllowanceOverride: string | null;
   totalCost: string | null;
-  revenue: string | null;
-  revenueEmptyReturn: string | null;
-  revenueCombine: string | null;
-  customerCommission: string | null;
+  revenue?: string | null;
+  revenueEmptyReturn?: string | null;
+  revenueCombine?: string | null;
+  customerCommission?: string | null;
   tripWageDays: number | null;
   /** Days already recorded as chấm công (driver_work_days TRIP_DAY) for this
    *  trip (NEPO-31). Real wage coverage: the missing-figures check treats the
@@ -376,11 +376,11 @@ export interface Trip {
   attendanceDayCount?: number;
   twoPointDeliveryBonus: string;
   vehicleShiftAllowance: string;
-  grossProfit: string | null;
+  grossProfit?: string | null;
   tollCost: string | null;
-  revenueOriginal: string | null;
-  revenueOverriddenBy: number | null;
-  revenueOverriddenAt: string | null;
+  revenueOriginal?: string | null;
+  revenueOverriddenBy?: number | null;
+  revenueOverriddenAt?: string | null;
   photoUrls: string[] | null;
   notes: string | null;
   tripCode: string | null;
@@ -393,7 +393,7 @@ export interface Trip {
   fuelSupplementNormApplied: string | null;
   tollPerStationApplied: string | null;
   returnCargoBonusApplied: string | null;
-  vatRate: string;
+  vatRate?: string;
   carrierType: 'OWN' | 'EXTERNAL';
   externalCarrierId: number | null;
   externalFreightCost: string | null;
@@ -937,7 +937,7 @@ export interface TripExpense {
   forwarderId: number | null;
   expenseType: string;
   buyAmount: string;
-  sellAmount: string;
+  sellAmount?: string;
   settlementMethod: 'COMPANY_DIRECT' | 'FORWARDER_ADVANCE';
   supplierId: number | null;
   invoiceNumber: string | null;
@@ -1077,7 +1077,8 @@ export interface ForwarderTripDetail {
     forwarderId: number | null;
     expenseType: string;
     buyAmount: string;
-    sellAmount: string;
+  /** Omitted on forwarder portal responses (OPS does not view customer selling prices). */
+  sellAmount?: string;
     settlementMethod: string;
     supplierId: number | null;
     supplierName: string | null;
@@ -1263,6 +1264,13 @@ export interface ShipmentProfitSummary {
   billingDocumentCount: number;
 }
 
+/** Operational cost totals on a shipment (safe for OPS roles that cannot view revenue/profit). */
+export interface ShipmentCostSummary {
+  payTotal: number;
+  tripCosts: number;
+  linkedTripCount: number;
+}
+
 /** Truck trip attached to a lô (shipment detail payload row, money as VND integers). */
 export interface ShipmentTripRow {
   id: number;
@@ -1271,8 +1279,8 @@ export interface ShipmentTripRow {
   departureDate: string;
   plate: string | null;
   totalCost: number | null;
-  revenue: number | null;
-  grossProfit: number | null;
+  revenue?: number | null;
+  grossProfit?: number | null;
   carrierType: string;
 }
 
@@ -1299,7 +1307,10 @@ export interface ShipmentBillingDocSummary {
 export interface ShipmentDetail extends Shipment {
   documents: ShipmentDocument[];
   costs: ShipmentCost[];
-  profit: ShipmentProfitSummary;
+  /** Present for financial roles (ADMIN/MANAGER/ACCOUNTANT); omitted for OPS. */
+  profit?: ShipmentProfitSummary;
+  /** Operational cost totals (Chi trả NCC, Chi chạy xe, số chuyến). */
+  costSummary?: ShipmentCostSummary;
   billingDocuments: ShipmentBillingDocSummary[];
   trips: ShipmentTripRow[];
 }
@@ -1832,8 +1843,8 @@ export interface LotCostGroup {
   group: FeeGroup;
   label: string;
   rows: LotCostRow[];
-  collectTotal: number; // Σ direction=CUSTOMER, awaiting-invoice excluded
-  payTotal: number;     // Σ direction=SUPPLIER, awaiting-invoice excluded
+  collectTotal?: number; // Σ direction=CUSTOMER, awaiting-invoice excluded (omitted for OPS)
+  payTotal: number;      // Σ direction=SUPPLIER, awaiting-invoice excluded
 }
 
 export interface TruckTransferCostRow {
@@ -1851,7 +1862,7 @@ export interface LotCostRegister {
   flowType: TripFlowType | null;
   groups: LotCostGroup[];
   truckTransfer: { rows: TruckTransferCostRow[]; total: number };
-  totals: { collect: number; pay: number };
+  totals: { collect?: number; pay: number };
 }
 
 /** Bảng Tổng hợp Công nợ Tháng (SOA) — one row per customer, one cell per month. */
@@ -2326,7 +2337,7 @@ export interface LedgerExpense {
   id: number;
   expenseType: string;
   buyAmount: string;
-  sellAmount: string;
+  sellAmount?: string;
   settlementMethod: SettlementMethod;
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   invoiceNumber: string | null;
@@ -2372,7 +2383,7 @@ export interface LedgerContainer {
 export interface LedgerExpenseRollup {
   expenseType: string;
   buyTotal: string;
-  sellTotal: string;
+  sellTotal?: string;
 }
 
 export interface LedgerRow {
@@ -2406,9 +2417,9 @@ export interface LedgerRow {
   cargoTypeName: string | null;
   hasReturnCargo: boolean;
   // Revenue
-  revenue: string | null;
-  revenueEmptyReturn: string | null;
-  revenueCombine: string | null;
+  revenue?: string | null;
+  revenueEmptyReturn?: string | null;
+  revenueCombine?: string | null;
   /** Rollup per expense_type split buy/sell (non-rejected fees). */
   expenseRollup: LedgerExpenseRollup[];
   // Advances / settlements (cross-check)
@@ -2435,7 +2446,7 @@ export interface LedgerRow {
   externalFreightCostRollup: string | null;
   // Result (RESULT group — read-only)
   totalCost: string | null;
-  grossProfit: string | null;
+  grossProfit?: string | null;
 }
 
 export interface LedgerQueryResult {

@@ -31,15 +31,33 @@ const sampleShipment = {
   customsDeclarationDate: null,
   notes: null,
   documents: [],
-  trips: [],
+  trips: [
+    {
+      id: 77,
+      tripCode: 'TRP-077',
+      status: 'COMPLETED',
+      departureDate: '2026-12-11',
+      plate: '51C-123.45',
+      totalCost: 2_000_000,
+      revenue: 5_500_000,
+      grossProfit: 3_500_000,
+      carrierType: 'OWN',
+    },
+  ],
   billingDocuments: [],
   profit: {
-    revenueInclVat: 0,
+    revenueInclVat: 5_500_000,
     collectTotal: 400_000,
     payTotal: 400_000,
-    tripCosts: 0,
-    profit: -400_000,
-    linkedTripCount: 0,
+    tripCosts: 2_000_000,
+    profit: 3_100_000,
+    linkedTripCount: 1,
+    billingDocumentCount: 1,
+  },
+  costSummary: {
+    payTotal: 400_000,
+    tripCosts: 2_000_000,
+    linkedTripCount: 1,
   },
 };
 
@@ -170,21 +188,29 @@ afterEach(() => {
 });
 
 describe('ShipmentDetailPage cost vs revenue role separation', () => {
-  it('FORWARDER (Ops) views both rows, locks modal to Trả NCC, and has no Sửa/Xóa on Thu khách rows', () => {
+  it('FORWARDER (Ops) hides Thu khách rows, revenue, and lot profit while keeping Trả NCC editing and cost totals', () => {
     mocks.role = Role.FORWARDER;
     renderPage();
 
-    // Both SUPPLIER and CUSTOMER rows stay visible
+    // SUPPLIER row stays visible with Sửa + Xóa; CUSTOMER (Thu khách) row is hidden completely
     const supplierRow = screen.getByText('Ops chi hộ phí hải quan').closest('tr')!;
-    const customerRow = screen.getByText('Kế toán báo khách phí hải quan').closest('tr')!;
     expect(supplierRow).toBeTruthy();
-    expect(customerRow).toBeTruthy();
-
-    // SUPPLIER row keeps Sửa + Xóa; CUSTOMER row has neither
     expect(within(supplierRow).getByTitle('Sửa')).toBeTruthy();
     expect(within(supplierRow).getByTitle('Xóa')).toBeTruthy();
-    expect(within(customerRow).queryByTitle('Sửa')).toBeNull();
-    expect(within(customerRow).queryByTitle('Xóa')).toBeNull();
+    expect(screen.queryByText('Kế toán báo khách phí hải quan')).toBeNull();
+    expect(screen.queryByText('Thu khách')).toBeNull();
+
+    // Profit strip hides Doanh thu, Thu khách, Lợi nhuận lô; keeps Chi trả NCC + Chi chạy xe
+    expect(screen.queryByText('Doanh thu')).toBeNull();
+    expect(screen.queryByText('Lợi nhuận lô')).toBeNull();
+    expect(screen.queryByText('Tổng thu khách')).toBeNull();
+    expect(screen.getByText('Chi trả NCC')).toBeTruthy();
+    expect(screen.getByText('Chi chạy xe')).toBeTruthy();
+    expect(screen.getByText('Tổng trả NCC')).toBeTruthy();
+
+    // Linked trip hides DT revenue and keeps CP cost
+    expect(screen.queryByText(/DT\s+5\.500\.000/)).toBeNull();
+    expect(screen.getByText(/CP\s+2\.000\.000/)).toBeTruthy();
 
     // Opening Thêm dòng locks Chiều to SUPPLIER (Thu khách option absent)
     fireEvent.click(screen.getByRole('button', { name: /Thêm dòng/ }));
@@ -195,12 +221,18 @@ describe('ShipmentDetailPage cost vs revenue role separation', () => {
     expect(within(directionSelect).getByRole('option', { name: 'Trả NCC' })).toBeTruthy();
   });
 
-  it('ACCOUNTANT sees Thêm dòng defaulting to Thu khách, can edit/delete rows, and still cannot edit lô master', () => {
+  it('ACCOUNTANT sees full revenue, profit strip, Thu khách rows, and linked trip DT while lô master stays read-only', () => {
     mocks.role = Role.ACCOUNTANT;
     renderPage();
 
     // No lot-master edit button
     expect(screen.queryByRole('button', { name: /Sửa lô/ })).toBeNull();
+
+    // Revenue, profit, Thu khách totals, and linked trip DT all visible
+    expect(screen.getByText('Doanh thu')).toBeTruthy();
+    expect(screen.getByText('Lợi nhuận lô')).toBeTruthy();
+    expect(screen.getByText('Tổng thu khách')).toBeTruthy();
+    expect(screen.getByText(/DT\s+5\.500\.000/)).toBeTruthy();
 
     // Thêm dòng is present and opens defaulted to CUSTOMER (Thu khách), unrestricted
     fireEvent.click(screen.getByRole('button', { name: /Thêm dòng/ }));
@@ -223,6 +255,7 @@ describe('ShipmentDetailPage cost vs revenue role separation', () => {
     renderPage();
 
     expect(screen.getByRole('button', { name: /Sửa lô/ })).toBeTruthy();
+    expect(screen.getByText('Lợi nhuận lô')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Thêm dòng/ }));
     const directionSelect = screen.getByLabelText(/Chiều/) as HTMLSelectElement;
     expect(directionSelect.disabled).toBe(false);
@@ -230,12 +263,18 @@ describe('ShipmentDetailPage cost vs revenue role separation', () => {
     expect(within(directionSelect).getByRole('option', { name: 'Trả NCC' })).toBeTruthy();
   });
 
-  it('DISPATCHER is strictly read-only on shipment costs', () => {
+  it('DISPATCHER hides revenue, profit, Thu khách, and has no edit/add controls on shipment costs', () => {
     mocks.role = Role.DISPATCHER;
     renderPage();
 
     expect(screen.queryByRole('button', { name: /Thêm dòng/ })).toBeNull();
     expect(screen.queryByTitle('Sửa')).toBeNull();
     expect(screen.queryByTitle('Xóa')).toBeNull();
+    expect(screen.queryByText('Doanh thu')).toBeNull();
+    expect(screen.queryByText('Lợi nhuận lô')).toBeNull();
+    expect(screen.queryByText('Tổng thu khách')).toBeNull();
+    expect(screen.queryByText('Kế toán báo khách phí hải quan')).toBeNull();
+    expect(screen.queryByText(/DT\s+5\.500\.000/)).toBeNull();
+    expect(screen.getByText('Ops chi hộ phí hải quan')).toBeTruthy();
   });
 });

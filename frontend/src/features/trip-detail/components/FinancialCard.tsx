@@ -7,6 +7,7 @@ import { formatVatRate } from '../formatters';
 interface FinancialCardProps {
   derived: TripDerivedData;
   customerCommission?: number;
+  canViewRevenue?: boolean;
 }
 
 /**
@@ -20,7 +21,7 @@ function NegMoney({ value }: { value: number }) {
   return <Money value={0} />;
 }
 
-export function FinancialCard({ derived, customerCommission = 0 }: FinancialCardProps) {
+export function FinancialCard({ derived, customerCommission = 0, canViewRevenue = true }: FinancialCardProps) {
   const {
     freightRevenue, contractRevenue, vatAmount, vatRate,
     fuelCost, roadAllowance, tollCost, tollsDiscount, driverSalary,
@@ -42,33 +43,37 @@ export function FinancialCard({ derived, customerCommission = 0 }: FinancialCard
   return (
     <div className="card">
       <div className="card-head">
-        <h2><span className="hicon"><Wallet size={15} /></span>Phân tích tài chính</h2>
+        <h2><span className="hicon"><Wallet size={15} /></span>{canViewRevenue ? 'Phân tích tài chính' : 'Chi phí chuyến đi'}</h2>
       </div>
       <div className="card-body">
         <div className="pl">
-          <div className="pl-row">
-            <span className="k">Doanh thu{showVat ? ' (chưa VAT)' : ''}</span>
-            <span className="v"><Money value={freightRevenue} /></span>
-          </div>
-          {showVat && (
+          {canViewRevenue && (
             <>
-              <div className="pl-row pl-row--sub">
-                <span className="k">Thuế VAT đầu ra {formatVatRate(vatRate)}%</span>
-                <span className="v"><Money value={vatAmount} sign="+" /></span>
+              <div className="pl-row">
+                <span className="k">Doanh thu{showVat ? ' (chưa VAT)' : ''}</span>
+                <span className="v"><Money value={freightRevenue} /></span>
               </div>
-              <div className="pl-row pl-row--sub">
-                <span className="k">Doanh thu gồm VAT</span>
-                <span className="v"><Money value={contractRevenue} /></span>
-              </div>
+              {showVat && (
+                <>
+                  <div className="pl-row pl-row--sub">
+                    <span className="k">Thuế VAT đầu ra {formatVatRate(vatRate)}%</span>
+                    <span className="v"><Money value={vatAmount} sign="+" /></span>
+                  </div>
+                  <div className="pl-row pl-row--sub">
+                    <span className="k">Doanh thu gồm VAT</span>
+                    <span className="v"><Money value={contractRevenue} /></span>
+                  </div>
+                </>
+              )}
+              {showCommission && (
+                <div className="pl-row">
+                  <span className="k"><span className="swatch swatch--commission" />Hoa hồng khách hàng</span>
+                  <span className="v neg"><NegMoney value={customerCommission} /></span>
+                </div>
+              )}
+              <div className="pl-divider dashed" />
             </>
           )}
-          {showCommission && (
-            <div className="pl-row">
-              <span className="k"><span className="swatch swatch--commission" />Hoa hồng khách hàng</span>
-              <span className="v neg"><NegMoney value={customerCommission} /></span>
-            </div>
-          )}
-          <div className="pl-divider dashed" />
           {isExternal ? (
             <div className="pl-row">
               <span className="k"><span className="swatch swatch--fuel" />Cước thuê xe ngoài</span>
@@ -111,10 +116,12 @@ export function FinancialCard({ derived, customerCommission = 0 }: FinancialCard
             <span className="k">Tổng chi phí</span>
             <span className="v"><Money value={totalCost} /></span>
           </div>
-          <div className="pl-total">
-            <span className="k" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">Lợi nhuận gộp tạm tính</span>
-            <span className="v"><Money value={Math.abs(grossProfit)} sign={grossProfit > 0 ? '+' : grossProfit < 0 ? '−' : undefined} /></span>
-          </div>
+          {canViewRevenue && (
+            <div className="pl-total">
+              <span className="k" title="Doanh thu − tổng chi phí theo số đã ghi của chuyến; chưa quyết toán cuối kỳ">Lợi nhuận gộp tạm tính</span>
+              <span className="v"><Money value={Math.abs(grossProfit)} sign={grossProfit > 0 ? '+' : grossProfit < 0 ? '−' : undefined} /></span>
+            </div>
+          )}
         </div>
       </div>
     </div>

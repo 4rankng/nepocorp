@@ -13,7 +13,7 @@ import {
   TripFlowType,
   TripStatus,
 } from '@tingting/shared';
-import type { Shipment, ShipmentProfitSummary } from '@tingting/shared';
+import type { Shipment, ShipmentCostSummary, ShipmentProfitSummary } from '@tingting/shared';
 /* ─── Permissions (UI mirror of policy.csv + requireRoles) ────────────────── */
 
 /** Lô create/edit + chứng từ + chi phí — same roles the backend requires. */
@@ -93,6 +93,15 @@ export function profitRows(profit: ShipmentProfitSummary): ShipmentProfitRow[] {
       value: profit.profit,
       valueClassName: profit.profit >= 0 ? 'is-positive' : 'is-negative',
     },
+  ];
+}
+
+/** Cost-only strip for OPS roles that cannot view customer revenue or lot profit. */
+export function costSummaryRows(summary: ShipmentCostSummary | ShipmentProfitSummary | undefined): ShipmentProfitRow[] {
+  if (!summary) return [];
+  return [
+    { key: 'pay', label: 'Chi trả NCC', value: summary.payTotal },
+    { key: 'tripCosts', label: 'Chi chạy xe', value: summary.tripCosts, title: 'Tự động từ chuyến liên quan' },
   ];
 }
 

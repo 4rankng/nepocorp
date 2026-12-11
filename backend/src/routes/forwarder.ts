@@ -36,6 +36,8 @@ import { storageService } from '../services/storage.service';
 import sharp from 'sharp';
 import { sniffImageType } from '../lib/format';
 import { parsePagination } from './utils/pagination';
+import { Role } from '@tingting/shared';
+import { redactAdvanceSettlementForForwarder, redactTripExpenseForRole } from '../lib/revenue-redaction';
 
 const expensePhotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 // Unify with upload.ts / expense.ts (2048). Was 1600 — inconsistent downscale ceiling.
@@ -132,7 +134,7 @@ router.post('/expenses', asyncHandler(async (req: Request, res: Response) => {
     tripContainerId: parsed.data.tripContainerId ?? null,
     note: parsed.data.note ?? null,
   }));
-  res.status(201).json(expense);
+  res.status(201).json(redactTripExpenseForRole(expense as unknown as Record<string, unknown>, Role.FORWARDER));
 }));
 
 router.patch('/expenses/:id', asyncHandler(async (req: Request, res: Response) => {
@@ -153,7 +155,7 @@ router.patch('/expenses/:id', asyncHandler(async (req: Request, res: Response) =
     ...(parsed.data.tripContainerId !== undefined ? { tripContainerId: parsed.data.tripContainerId ?? null } : {}),
     ...(parsed.data.note !== undefined ? { note: parsed.data.note ?? null } : {}),
   });
-  res.json(item);
+  res.json(redactTripExpenseForRole(item as unknown as Record<string, unknown>, Role.FORWARDER));
 }));
 
 router.put('/trips/:tripId/expense-completion', asyncHandler(async (req: Request, res: Response) => {
@@ -256,7 +258,9 @@ router.get('/advance-settlements', asyncHandler(async (req: Request, res: Respon
   const dateFrom = (req.query.dateFrom || req.query.date_from) as string | undefined;
   const dateTo = (req.query.dateTo || req.query.date_to) as string | undefined;
   const items = await listAdvanceSettlements({ forwarderId: forwarder.id, dateFrom, dateTo });
-  res.json({ items });
+  res.json({
+    items: items.map((sItem) => redactAdvanceSettlementForForwarder(sItem as unknown as Record<string, unknown>)),
+  });
 }));
 
 router.get('/advance-settlements/:id', asyncHandler(async (req: Request, res: Response) => {
@@ -264,7 +268,7 @@ router.get('/advance-settlements/:id', asyncHandler(async (req: Request, res: Re
   const settlement = await getAdvanceSettlement(Number(req.params.id));
   if (!settlement) return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán' });
   if (settlement.forwarderId !== forwarder.id) return res.status(403).json({ error: 'Không có quyền truy cập' });
-  res.json(settlement);
+  res.json(redactAdvanceSettlementForForwarder(settlement as unknown as Record<string, unknown>));
 }));
 
 router.get('/advance-settlements/:id/export', asyncHandler(async (req: Request, res: Response) => {
@@ -324,7 +328,7 @@ router.post('/advance-settlements', asyncHandler(async (req: Request, res: Respo
   if (!parsed.success) throwValidation(parsed.error);
     const { note, ...rest } = parsed.data;
     const result = await createAdvanceSettlement(forwarder.id, { ...rest, note: note ?? undefined });
-  res.status(201).json(result);
+  res.status(201).json(redactAdvanceSettlementForForwarder(result as unknown as Record<string, unknown>));
 }));
 
 // Ops tự bổ sung/bớt tạm ứng, chi phí trong phiếu CHỜ XỬ LÝ của chính mình.
@@ -339,7 +343,7 @@ router.put('/advance-settlements/:id', asyncHandler(async (req: Request, res: Re
   if (!parsed.success) throwValidation(parsed.error);
   const result = await updateAdvanceSettlement(settlement.id, parsed.data, { actor: 'forwarder' });
   res.locals.auditEntityKey = `phiếu hoàn ứng ${result.code} (Ops tự điều chỉnh)`;
-  res.json(result);
+  res.json(redactAdvanceSettlementForForwarder(result as unknown as Record<string, unknown>));
 }));
 
 // ── Expense Photos ──

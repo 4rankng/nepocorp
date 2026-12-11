@@ -4,23 +4,24 @@
 
 import { formatNumber } from '../../lib/format';
 
-export function AncillaryTableTotals({ buy, sell }: { buy: number; sell: number }) {
+export function AncillaryTableTotals({ buy, sell, canViewRevenue = true }: { buy: number; sell: number; canViewRevenue?: boolean }) {
   return <tfoot><tr><td colSpan={1}>Tổng</td><td className="num">{formatNumber(buy)}</td>
-    <td className="num">{formatNumber(sell)}</td><td className="num" style={{ color: 'var(--success)' }}>{formatNumber(sell)}</td>
+    {canViewRevenue && <td className="num">{formatNumber(sell)}</td>}
+    {canViewRevenue && <td className="num" style={{ color: 'var(--success)' }}>{formatNumber(sell)}</td>}
     <td colSpan={2}></td></tr></tfoot>;
 }
 
-export function AncillaryMobileTotals({ buy, sell }: { buy: number; sell: number }) {
+export function AncillaryMobileTotals({ buy, sell, canViewRevenue = true }: { buy: number; sell: number; canViewRevenue?: boolean }) {
   return <div className="ancillary-fees__mobile-totals"><span className="ancillary-fees__mobile-totals-label">Tổng</span>
     <div className="ancillary-fees__mobile-totals-nums">
       <div><span className="ancillary-fee-card__label">Gốc</span><span className="mono">{formatNumber(buy)}</span></div>
-      <div><span className="ancillary-fee-card__label">Báo khách</span><span className="mono">{formatNumber(sell)}</span></div>
-      <div><span className="ancillary-fee-card__label">Báo nợ</span><span className="mono" style={{ color: 'var(--success)', fontWeight: 700 }}>{formatNumber(sell)}</span></div>
+      {canViewRevenue && <div><span className="ancillary-fee-card__label">Báo khách</span><span className="mono">{formatNumber(sell)}</span></div>}
+      {canViewRevenue && <div><span className="ancillary-fee-card__label">Báo nợ</span><span className="mono" style={{ color: 'var(--success)', fontWeight: 700 }}>{formatNumber(sell)}</span></div>}
     </div>
   </div>;
 }
 
-export function AncillaryEmptyState() {
+export function AncillaryEmptyState({ canViewRevenue = true }: { canViewRevenue?: boolean }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 24px', gap: 12, textAlign: 'center' }}>
       <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -36,7 +37,9 @@ export function AncillaryEmptyState() {
       </div>
       <div style={{ fontSize: 'var(--fs-section)', fontWeight: 600, color: '#14532d' }}>Chưa có dịch vụ đi kèm</div>
       <div style={{ fontSize: 'var(--fs-body)', color: '#4b7a5a', maxWidth: 320, lineHeight: 1.5 }}>
-        Thêm phí nâng/hạ, hải quan, cân hàng… để lên giấy báo nợ và theo dõi công nợ phải thu.
+        {canViewRevenue
+          ? 'Thêm phí nâng/hạ, hải quan, cân hàng… để lên giấy báo nợ và theo dõi công nợ phải thu.'
+          : 'Thêm phí nâng/hạ, hải quan, cân hàng… phát sinh theo chuyến.'}
       </div>
     </div>
   );
@@ -47,4 +50,5 @@ export interface AncillaryFeesCardProps {
   readOnly?: boolean;
   hideAddButton?: boolean;
   canEditRevenue?: boolean;
+  canViewRevenue?: boolean;
 }

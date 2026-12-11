@@ -10,6 +10,8 @@ import { formatCurrency } from '../../lib/format';
 import { SearchableSelect } from '../../design-system';
 import { selectStyle } from '../../utils/formStyles';
 import { getExternalTripPreviewGrossProfit } from '../../features/trips/tripHelpers';
+import { canViewRevenue } from '@tingting/shared';
+import { useAuth } from '../../hooks/useAuth';
 import './TripInfoCard.css';
 
 interface TripInfoCardProps {
@@ -48,6 +50,8 @@ function Field({ label, required, children, className, controlId }: {
 }
 
 export function TripInfoCard(props: TripInfoCardProps) {
+  const auth = useAuth();
+  const showRevenue = auth?.user ? canViewRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   const selectedCustomerId = Number(form.customerId) || 0;
   // NEPO-61 — chỉ lô của đúng khách hàng của chuyến (backend cũng từ chối lô
@@ -254,20 +258,22 @@ export function TripInfoCard(props: TripInfoCardProps) {
           <Field label="Loại container" required controlId="plannedContainerTypeId">
             {sel(plannedContainerTypeId, setPlannedContainerTypeId, props.containerTypes, 'Chọn loại container', 'plannedContainerTypeId', true)}
           </Field>
-          <Field label="Thuế VAT" controlId="vatRate">
-            <select
-              id="vatRate"
-              name="vatRate"
-              className="input"
-              style={selectStyle}
-              value={form.vatRate}
-              onChange={(e) => form.setVatRate(Number(e.target.value))}
-            >
-              <option value={0.08}>8%</option>
-              <option value={0.10}>10%</option>
-              <option value={0}>Không VAT</option>
-            </select>
-          </Field>
+          {showRevenue && (
+            <Field label="Thuế VAT" controlId="vatRate">
+              <select
+                id="vatRate"
+                name="vatRate"
+                className="input"
+                style={selectStyle}
+                value={form.vatRate}
+                onChange={(e) => form.setVatRate(Number(e.target.value))}
+              >
+                <option value={0.08}>8%</option>
+                <option value={0.10}>10%</option>
+                <option value={0}>Không VAT</option>
+              </select>
+            </Field>
+          )}
         </div>
 
         {form.carrierType === 'EXTERNAL' && (
@@ -309,7 +315,7 @@ export function TripInfoCard(props: TripInfoCardProps) {
                 onChange={(e) => form.setExternalDriverPhone(e.target.value)}
               />
             </Field>
-            {marginPreview !== null && (
+            {showRevenue && marginPreview !== null && (
               <div className={`trip-info-card__margin${marginPreview >= 0 ? ' trip-info-card__margin--pos' : ' trip-info-card__margin--neg'}`}>
                 Lãi điều xe ngoài (dự kiến): {formatCurrency(marginPreview)}
               </div>

@@ -7,7 +7,7 @@ import { SectionDivider } from './SectionDivider';
 import { useAuth } from '../../hooks/useAuth';
 import { useTripFormContext } from '../../hooks/useTripFormContext';
 import { FuelAllocationEditor } from './FuelAllocationEditor';
-import { canEditTripRevenue, computeDriverRoadAllowance } from '@tingting/shared';
+import { canEditTripRevenue, canViewRevenue, computeDriverRoadAllowance } from '@tingting/shared';
 
 interface FuelTollsRevenueCardProps {
   collapsible?: boolean;
@@ -17,12 +17,13 @@ interface FuelTollsRevenueCardProps {
 export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelTollsRevenueCardProps) {
   const auth = useAuth();
   const canEditRevenue = auth?.user ? canEditTripRevenue(auth.user.role) : true;
+  const showRevenue = auth?.user ? canViewRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   return (
     <CardSection
       number={3}
-      title="Nhiên liệu, vé đường & doanh thu"
-      subtitle="Định mức, chi phí đường bộ và doanh thu chuyến"
+      title={showRevenue ? "Nhiên liệu, vé đường & doanh thu" : "Nhiên liệu & chi phí đường bộ"}
+      subtitle={showRevenue ? "Định mức, chi phí đường bộ và doanh thu chuyến" : "Định mức và chi phí đường bộ chuyến"}
       badge="optional"
       collapsible={collapsible}
       defaultCollapsed={defaultCollapsed}
@@ -90,7 +91,7 @@ export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelToll
         <FuelAllocationEditor />
       )}
 
-      <SectionDivider label="Vé đường bộ & doanh thu" />
+      <SectionDivider label={showRevenue ? "Vé đường bộ & doanh thu" : "Vé đường bộ & phụ cấp"} />
 
       {/* The whole road-fee block is one grid: the three fields share a row
           instead of leaving "Số trạm thu phí" alone beside empty space. */}
@@ -167,29 +168,33 @@ export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelToll
           <label>Lưu ca xe (₫)</label>
           <InputWithPrefix value={form.vehicleShiftAllowance} onChange={form.setVehicleShiftAllowance} placeholder="200.000" prefix="₫" mono type="money" />
         </div>
-        <div className="field">
-          <label>Doanh thu đóng/ trả hàng</label>
-          <InputWithPrefix value={form.revenueEmptyReturn} onChange={form.setRevenueEmptyReturn} placeholder="4.200.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
-          {!canEditRevenue && (
-            <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
-          )}
-          {form.suggestedPrice !== null && (
-            <div style={{ fontSize: 'var(--fs-body)', color: 'var(--fg-3)', marginTop: 4 }}>
-              Gợi ý từ bảng giá: {form.suggestedPrice.toLocaleString('vi-VN')} ₫{Number(form.containerCount) > 1 ? ` × ${form.containerCount} cont = ${(form.suggestedPrice * Number(form.containerCount)).toLocaleString('vi-VN')} ₫` : ''}
+        {showRevenue && (
+          <>
+            <div className="field">
+              <label>Doanh thu đóng/ trả hàng</label>
+              <InputWithPrefix value={form.revenueEmptyReturn} onChange={form.setRevenueEmptyReturn} placeholder="4.200.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
+              {!canEditRevenue && (
+                <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+              )}
+              {form.suggestedPrice !== null && (
+                <div style={{ fontSize: 'var(--fs-body)', color: 'var(--fg-3)', marginTop: 4 }}>
+                  Gợi ý từ bảng giá: {form.suggestedPrice.toLocaleString('vi-VN')} ₫{Number(form.containerCount) > 1 ? ` × ${form.containerCount} cont = ${(form.suggestedPrice * Number(form.containerCount)).toLocaleString('vi-VN')} ₫` : ''}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <div className="field">
-          <label>Doanh thu kết hợp</label>
-          <InputWithPrefix value={form.revenueCombine} onChange={form.setRevenueCombine} placeholder="2.000.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
-        </div>
-        <div className="field">
-          <label>Hoa hồng khách hàng (₫)</label>
-          <InputWithPrefix value={form.customerCommission} onChange={form.setCustomerCommission} placeholder="0" prefix="₫" mono type="money" disabled={!canEditRevenue} />
-          <div className="tc-field-hint">
-            Trừ trực tiếp vào doanh thu chuyến. Mặc định 0 = không có hoa hồng.
-          </div>
-        </div>
+            <div className="field">
+              <label>Doanh thu kết hợp</label>
+              <InputWithPrefix value={form.revenueCombine} onChange={form.setRevenueCombine} placeholder="2.000.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
+            </div>
+            <div className="field">
+              <label>Hoa hồng khách hàng (₫)</label>
+              <InputWithPrefix value={form.customerCommission} onChange={form.setCustomerCommission} placeholder="0" prefix="₫" mono type="money" disabled={!canEditRevenue} />
+              <div className="tc-field-hint">
+                Trừ trực tiếp vào doanh thu chuyến. Mặc định 0 = không có hoa hồng.
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </CardSection>
   );

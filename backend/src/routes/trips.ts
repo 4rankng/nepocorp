@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { TripStatus, NotificationType, Role, LedgerColumnGroup, canEditTripRevenue, createTripSchema, reassignTripSchema, updateTripFiguresSchema, bulkUpdateTripFiguresSchema, createAdjustmentSchema, tripContainerBatchSchema, tripExpenseSchema, tripExpensePatchSchema, upsertTripInstructionsSchema, ledgerQuerySchema, updateTripPlanSchema, updateLedgerMoneySchema, createLedgerDraftSchema, linkTripShipmentSchema } from '@tingting/shared';
+import { TripStatus, NotificationType, Role, LedgerColumnGroup, canEditTripRevenue, canViewRevenue, createTripSchema, reassignTripSchema, updateTripFiguresSchema, bulkUpdateTripFiguresSchema, createAdjustmentSchema, tripContainerBatchSchema, tripExpenseSchema, tripExpensePatchSchema, upsertTripInstructionsSchema, ledgerQuerySchema, updateTripPlanSchema, updateLedgerMoneySchema, createLedgerDraftSchema, linkTripShipmentSchema } from '@tingting/shared';
 import * as tripService from '../services/trip.service';
 import * as gpsService from '../services/gps.service';
 import { captureTripGpsTrack, deriveRoutesForStoredTrip } from '../services/gps/capture.service';
@@ -25,6 +25,7 @@ import { getFuelVoucherHtml, getFuelVoucherXlsx } from '../services/fuel-voucher
 import { copyTripCommand, createTripCommand, dispatchTripCommand } from '../services/trip-command.service';
 import { createLedgerDraft, exportLedgerXlsx, getLedgerRows, updateLedgerMoney, updateLedgerPlan } from '../services/trip-ledger.service';
 import { requireGroupRole } from '../middleware/ledgerAuth';
+import { redactLedgerRowForRole, redactTripExpenseForRole, redactTripForRole, redactTripsSummaryForRole } from '../lib/revenue-redaction';
 
 // Audit event registrations — declared once at module load, matched by middleware
 registerAuditEvent('POST', '/api/trips', AuditEvent.TRIP_CREATED);
@@ -68,7 +69,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const searchVal = (req.query.search || req.query.q) as string;
 
   const { page, limit } = parsePagination(req);
-  res.json(await tripService.getTrips({
+  const role = getUser(req).role;
+  const result = await tripService.getTrips({
     page,
     limit,
     status: req.query.status as string,
@@ -78,15 +80,20 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     dateFrom: dateFromVal,
     dateTo: dateToVal,
     search: searchVal || undefined,
-  }));
+  });
+  res.json({
+    ...result,
+    items: result.items.map((item) => redactTripForRole(item as unknown as Record<string, unknown>, role)),
+  });
 }));
 
 // Create trip — ADMIN/MANAGER/DISPATCHER (điều xe tạo chuyến, NEPO-63;
 // accountant still has trips:write for figure updates only)
 router.post('/', requireRoles(Role.ADMIN, Role.MANAGER, Role.DISPATCHER), asyncHandler(async (req: Request, res: Response) => {
   const data = createTripSchema.parse(req.body);
-  const trip = await createTripCommand(data, getUser(req));
-  res.status(201).json(trip);
+  const user = getUser(req);
+  const trip = await createTripCommand(data, user);
+  res.status(201).json(redactTripForRole(trip as unknown as Record<string, unknown>, user.role));
 }));
 
 // NEPO-61 — gắn/gỡ chuyến vào lô hàng biển (shipmentId null = gỡ). Mount-level
@@ -99,7 +106,7 @@ router.patch('/:id/shipment', asyncHandler(async (req: Request, res: Response) =
   await tripService.setTripShipment(id, data.shipmentId ?? null);
   const trip = await tripService.getTripById(id);
   if (!trip) return res.status(404).json({ error: 'Không tìm thấy chuyến đi' });
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // Copy every editable planning/financial field atomically. Execution evidence,
@@ -109,16 +116,18 @@ router.post('/:id/copy', requireRoles(Role.ADMIN, Role.MANAGER, Role.DISPATCHER)
   if (!Number.isInteger(tripId) || tripId <= 0) {
     return res.status(400).json({ error: 'ID chuyến đi không hợp lệ' });
   }
-  const trip = await copyTripCommand(tripId, getUser(req));
+  const user = getUser(req);
+  const trip = await copyTripCommand(tripId, user);
   res.locals.auditEntityId = trip.id;
-  res.status(201).json(trip);
+  res.status(201).json(redactTripForRole(trip as unknown as Record<string, unknown>, user.role));
 }));
 
 // Trip summary (status counts + aggregate metrics for a date range)
 router.get('/summary', asyncHandler(async (req: Request, res: Response) => {
   const dateFrom = (req.query.dateFrom || req.query.date_from) as string | undefined;
   const dateTo = (req.query.dateTo || req.query.date_to) as string | undefined;
-  res.json(await tripService.getTripsSummary(dateFrom, dateTo));
+  const summary = await tripService.getTripsSummary(dateFrom, dateTo);
+  res.json(redactTripsSummaryForRole(summary as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // ── Sổ cái (/ledger consolidated grid) ──────────────────────────────────────
@@ -140,7 +149,12 @@ function parseLedgerQuery(req: Request) {
 
 // GET /api/trips/ledger — one consolidated row per trip
 router.get('/ledger', asyncHandler(async (req: Request, res: Response) => {
-  res.json(await getLedgerRows(parseLedgerQuery(req)));
+  const role = getUser(req).role;
+  const result = await getLedgerRows(parseLedgerQuery(req));
+  res.json({
+    ...result,
+    rows: result.rows.map((row) => redactLedgerRowForRole(row as unknown as Record<string, unknown>, role)),
+  });
 }));
 
 // GET /api/trips/ledger/export — Excel in the master sheet's column order
@@ -148,16 +162,17 @@ router.get('/ledger/export', asyncHandler(async (req: Request, res: Response) =>
   const query = parseLedgerQuery(req);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename=so-chuyen-di-${query.from}_${query.to}.xlsx`);
-  await exportLedgerXlsx(query, res);
+  await exportLedgerXlsx(query, res, { includeRevenue: canViewRevenue(getUser(req).role) });
 }));
 
 // POST /api/trips/ledger/drafts — quick-add row (customer + date only)
 router.post('/ledger/drafts', requireGroupRole(LedgerColumnGroup.PLAN), asyncHandler(async (req: Request, res: Response) => {
   const parsed = createLedgerDraftSchema.safeParse(req.body);
   if (!parsed.success) throwValidation(parsed.error);
-  const trip = await createLedgerDraft(parsed.data, getUser(req));
+  const user = getUser(req);
+  const trip = await createLedgerDraft(parsed.data, user);
   res.locals.auditEntityId = trip.id;
-  res.status(201).json(trip);
+  res.status(201).json(redactTripForRole(trip as unknown as Record<string, unknown>, user.role));
 }));
 
 // PATCH /api/trips/ledger/:id/plan — PLAN group (dispatch columns)
@@ -168,7 +183,9 @@ router.patch('/ledger/:id/plan', requireGroupRole(LedgerColumnGroup.PLAN), async
   }
   const parsed = updateTripPlanSchema.safeParse(req.body);
   if (!parsed.success) throwValidation(parsed.error);
-  res.json(await updateLedgerPlan(tripId, parsed.data, getUser(req)));
+  const user = getUser(req);
+  const row = await updateLedgerPlan(tripId, parsed.data, user);
+  res.json(redactLedgerRowForRole(row as unknown as Record<string, unknown>, user.role));
 }));
 
 // PATCH /api/trips/ledger/:id/money — MONEY group (accountant columns)
@@ -192,7 +209,7 @@ router.get('/live-fleet', asyncHandler(async (_req: Request, res: Response) => {
 
 // Monthly per-customer/per-route usage aggregates for the customers/routes
 // config pages. Declared BEFORE /:id so 'usage-stats' is not parsed as an id.
-router.get('/usage-stats', asyncHandler(async (req: Request, res: Response) => {
+router.get('/usage-stats', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT), asyncHandler(async (req: Request, res: Response) => {
   res.json(await tripService.getUsageStats(req.query.month as string | undefined));
 }));
 
@@ -202,19 +219,22 @@ router.get('/stats', asyncHandler(async (req: Request, res: Response) => {
   const dateFrom = (req.query.dateFrom || req.query.date_from) as string | undefined;
   const dateTo = (req.query.dateTo || req.query.date_to) as string | undefined;
   const summary = await tripService.getTripsSummary(dateFrom, dateTo);
-  res.json({
+  const payload: Record<string, unknown> = {
     totalTrips: summary.statusCounts.all,
     created: summary.statusCounts[TripStatus.CREATED],
     inTransit: summary.statusCounts[TripStatus.IN_TRANSIT],
     completed: summary.statusCounts[TripStatus.COMPLETED],
     locked: summary.statusCounts[TripStatus.LOCKED],
     canceled: summary.statusCounts[TripStatus.CANCELED],
-    totalRevenue: summary.totalRevenue,
     totalKm: summary.totalKm,
     totalFuel: summary.totalFuel,
     avgPer100: summary.avgPer100,
     missingFuel: summary.missingFuel,
-  });
+  };
+  if (canViewRevenue(getUser(req).role)) {
+    payload.totalRevenue = summary.totalRevenue;
+  }
+  res.json(payload);
 }));
 
 router.post('/bulk-figures', asyncHandler(async (req: Request, res: Response) => {
@@ -240,7 +260,7 @@ router.post('/bulk-figures', asyncHandler(async (req: Request, res: Response) =>
         userId: user.userId,
         userRole: user.role,
       });
-      results.push({ tripId: update.tripId, ok: true, trip });
+      results.push({ tripId: update.tripId, ok: true, trip: redactTripForRole(trip as unknown as Record<string, unknown>, user.role) });
     } catch (err) {
       results.push({
         tripId: update.tripId,
@@ -297,7 +317,7 @@ router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, user.role));
 }));
 
 // Soft-delete trip — only ADMIN/MANAGER, only CREATED status (flow 01 §2.6)
@@ -321,7 +341,7 @@ router.put('/:id/pre-departure', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACC
     userRole: getUser(req).role,
   });
   await invalidateReportCaches();
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // Update actuals — same role set as pre-departure (NEPO-63: điều xe nhập số liệu thực tế).
@@ -335,13 +355,14 @@ router.put('/:id/actuals', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTAN
     userRole: getUser(req).role,
   });
   await invalidateReportCaches();
-  res.json(updated);
+  res.json(redactTripForRole(updated as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // Dispatch trip — điều xe xuất phát chuyến (NEPO-63)
 router.post('/:id/dispatch', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.DISPATCHER), asyncHandler(async (req: Request, res: Response) => {
-  const trip = await dispatchTripCommand(parseInt(req.params.id as string), getUser(req));
-  res.json(trip);
+  const user = getUser(req);
+  const trip = await dispatchTripCommand(parseInt(req.params.id as string), user);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, user.role));
 }));
 
 // Complete trip (IN_TRANSIT → COMPLETED). Permissive — photos optional (B2):
@@ -378,7 +399,7 @@ router.post('/:id/complete', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNT
   void captureTripGpsTrack(trip.id)
     .then((r) => (r.status === 'ok' ? deriveRoutesForStoredTrip(trip.id) : null))
     .catch((err) => console.warn('[gps] capture/derive hook error', { tripId: trip.id, err }));
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // Lock trip — NEPO-63: khóa chuyến chốt số liệu vào sổ cái — không thuộc
@@ -438,7 +459,7 @@ router.patch('/:id/reassign', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUN
   const data = reassignTripSchema.parse(req.body);
   const trip = await tripService.reassignTrip(id, data);
   await invalidateReportCaches();
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
 // Unlock trip (LOCKED → COMPLETED, reopens editing; ledger stays posted) — NEPO-63: office-only.
@@ -482,11 +503,11 @@ router.patch('/:id/departure-date', requireRoles(Role.ADMIN, Role.MANAGER, Role.
     getUser(req).role,
   );
   await invalidateReportCaches(true);
-  res.json(trip);
+  res.json(redactTripForRole(trip as unknown as Record<string, unknown>, getUser(req).role));
 }));
 
-// Get adjustments for a specific trip
-router.get('/:id/adjustments', asyncHandler(async (req: Request, res: Response) => {
+// Get adjustments for a specific trip — customer AR/revenue ledger entries, financial roles only
+router.get('/:id/adjustments', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT), asyncHandler(async (req: Request, res: Response) => {
   const tripId = parseInt(req.params.id as string);
   const items = await financialService.getTripAdjustments(tripId);
   res.json({ items });
@@ -579,8 +600,11 @@ router.put('/:id/instructions', asyncHandler(async (req: Request, res: Response)
 // GET /api/trips/:id/expenses — list all expenses for a trip
 router.get('/:id/expenses', asyncHandler(async (req: Request, res: Response) => {
   const tripId = parseInt(req.params.id as string, 10);
+  const role = getUser(req).role;
   const items = await getTripExpenses(db, tripId);
-  res.json({ items });
+  res.json({
+    items: items.map((item) => redactTripExpenseForRole(item as unknown as Record<string, unknown>, role)),
+  });
 }));
 
 // POST /api/trips/:id/expenses — tạo chi phí đi kèm (auto-APPROVED). Ops chỉ nhập
@@ -613,7 +637,7 @@ router.post('/:id/expenses', asyncHandler(async (req: Request, res: Response) =>
       note: parsed.data.note ?? null,
     }),
   );
-  res.status(201).json(item);
+  res.status(201).json(redactTripExpenseForRole(item as unknown as Record<string, unknown>, user.role));
 }));
 
 // PUT /api/trips/:id/expenses/:eid — update expense
@@ -624,12 +648,7 @@ router.put('/:id/expenses/:eid', asyncHandler(async (req: Request, res: Response
   const user = getUser(req);
   // Snapshot before the update so the audit trail records old → new values.
   const before = await getTripExpenseAuditInfo(eid);
-  if (
-    !canEditTripRevenue(user.role)
-    && parsed.data.sellAmount !== undefined
-    && before
-    && Number(parsed.data.sellAmount) !== Number(before.sellAmount)
-  ) {
+  if (!canEditTripRevenue(user.role) && parsed.data.sellAmount !== undefined) {
     throw new ApiError(403, 'Chỉ Kế toán, Quản lý hoặc Quản trị viên mới có quyền sửa giá báo khách (doanh thu)');
   }
   const item = await db.transaction(async (tx) =>
@@ -664,7 +683,7 @@ router.put('/:id/expenses/:eid', asyncHandler(async (req: Request, res: Response
       + (before.tripCode ? ` cho chuyến ${before.tripCode}` : '')
       + (before.supplierName ? ` (Nhà cung cấp: ${before.supplierName})` : '');
   }
-  res.json(item);
+  res.json(redactTripExpenseForRole(item as unknown as Record<string, unknown>, user.role));
 }));
 
 // DELETE /api/trips/:id/expenses/:eid — hard delete (only if trip not locked)

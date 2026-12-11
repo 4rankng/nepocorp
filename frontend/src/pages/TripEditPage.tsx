@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import { ApiError } from '../lib/api';
-import { canEditTripRevenue, Role, TripStatus, TRIP_STATUS_LABELS } from '@tingting/shared';
+import { canEditTripRevenue, canViewRevenue, Role, TripStatus, TRIP_STATUS_LABELS } from '@tingting/shared';
 import { useConfirm } from '../components/useConfirm';
 import { Spinner } from '../components/shared/Spinner';
 import { useTripDetail, useLinkTripShipment } from '../hooks/useQueries';
@@ -92,6 +92,7 @@ export default function TripEditPage() {
   );
   const canChangeCustomer = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
   const canEditRevenue = canEditTripRevenue(user?.role);
+  const showRevenue = canViewRevenue(user?.role);
   const { error, submitting, uploading, handleSubmit, routeId, setRouteId, notes, setNotes, departureDate, setDepartureDate, completedAt, setCompletedAt } = form;
   const filledContainerTypeIds = form.containerRows
     .map(row => row.containerTypeId)
@@ -497,51 +498,53 @@ export default function TripEditPage() {
                     </div>
                   </CardSection>
 
-                  <CardSection number={4} title="Doanh thu &amp; Hoa hồng" subtitle="Doanh thu đóng/trả cont, kết hợp và hoa hồng">
-                    <div className="tc-field-row tc-field-row--2">
-                      <div className="tc-field">
-                        <label className="tc-field-label">Doanh thu đóng/ trả hàng (₫)</label>
-                        <InputWithPrefix
-                          placeholder="VD: 4.200.000"
-                          value={form.revenueEmptyReturn}
-                          onChange={form.setRevenueEmptyReturn}
-                          prefix="₫"
-                          type="money"
-                          mono
-                          disabled={!canEditRevenue}
-                        />
-                        {!canEditRevenue && (
-                          <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
-                        )}
+                  {showRevenue && (
+                    <CardSection number={4} title="Doanh thu &amp; Hoa hồng" subtitle="Doanh thu đóng/trả cont, kết hợp và hoa hồng">
+                      <div className="tc-field-row tc-field-row--2">
+                        <div className="tc-field">
+                          <label className="tc-field-label">Doanh thu đóng/ trả hàng (₫)</label>
+                          <InputWithPrefix
+                            placeholder="VD: 4.200.000"
+                            value={form.revenueEmptyReturn}
+                            onChange={form.setRevenueEmptyReturn}
+                            prefix="₫"
+                            type="money"
+                            mono
+                            disabled={!canEditRevenue}
+                          />
+                          {!canEditRevenue && (
+                            <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+                          )}
+                        </div>
+                        <div className="tc-field">
+                          <label className="tc-field-label">Doanh thu kết hợp (₫)</label>
+                          <InputWithPrefix
+                            placeholder="VD: 2.000.000"
+                            value={form.revenueCombine}
+                            onChange={form.setRevenueCombine}
+                            prefix="₫"
+                            type="money"
+                            mono
+                            disabled={!canEditRevenue}
+                          />
+                        </div>
                       </div>
-                      <div className="tc-field">
-                        <label className="tc-field-label">Doanh thu kết hợp (₫)</label>
-                        <InputWithPrefix
-                          placeholder="VD: 2.000.000"
-                          value={form.revenueCombine}
-                          onChange={form.setRevenueCombine}
-                          prefix="₫"
-                          type="money"
-                          mono
-                          disabled={!canEditRevenue}
-                        />
+                      <div className="tc-field-row">
+                        <div className="tc-field">
+                          <label className="tc-field-label">Hoa hồng khách hàng (₫)</label>
+                          <InputWithPrefix
+                            placeholder="0"
+                            value={form.customerCommission}
+                            onChange={form.setCustomerCommission}
+                            prefix="₫"
+                            type="money"
+                            mono
+                            disabled={!canEditRevenue}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <div className="tc-field-row">
-                      <div className="tc-field">
-                        <label className="tc-field-label">Hoa hồng khách hàng (₫)</label>
-                        <InputWithPrefix
-                          placeholder="0"
-                          value={form.customerCommission}
-                          onChange={form.setCustomerCommission}
-                          prefix="₫"
-                          type="money"
-                          mono
-                          disabled={!canEditRevenue}
-                        />
-                      </div>
-                    </div>
-                  </CardSection>
+                    </CardSection>
+                  )}
                 </>
               ) : (
                 <>
@@ -549,7 +552,7 @@ export default function TripEditPage() {
                     <FuelSection />
                   </CardSection>
 
-                  <CardSection number={4} title="Chi phí &amp; Doanh thu" subtitle="VéBOT, phụ cấp, lương lái xe">
+                  <CardSection number={4} title={showRevenue ? "Chi phí & Doanh thu" : "Chi phí đường bộ & Lương"} subtitle="Vé BOT, phụ cấp, lương lái xe">
                     <AllowanceSection />
                   </CardSection>
                 </>
@@ -576,8 +579,8 @@ export default function TripEditPage() {
                 </div>
               </CardSection>
 
-              <CardSection number={7} span={2} title="Dịch vụ đi kèm" subtitle="Phí nâng/hạ, hải quan, cân hàng, kiểm hóa… để lên giấy báo nợ">
-                <AncillaryFeesCard tripId={trip.id} canEditRevenue={canEditRevenue} />
+              <CardSection number={7} span={2} title="Dịch vụ đi kèm" subtitle={showRevenue ? "Phí nâng/hạ, hải quan, cân hàng, kiểm hóa… để lên giấy báo nợ" : "Phí nâng/hạ, hải quan, cân hàng, kiểm hóa… phát sinh theo chuyến"}>
+                <AncillaryFeesCard tripId={trip.id} canEditRevenue={canEditRevenue} canViewRevenue={showRevenue} />
               </CardSection>
 
               <CardSection number={8} span={2} title="Liên hệ & hướng dẫn" subtitle="Thông tin liên hệ và dặn dò cho lái xe (N2)">

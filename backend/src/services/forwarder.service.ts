@@ -435,7 +435,7 @@ export async function updateForwarderTripExpense(
     }).from(s.tripExpenses).where(eq(s.tripExpenses.id, expenseId)).limit(1);
     if (!expense) throw new ApiError(404, 'Không tìm thấy chi phí');
     if (expense.ownerId !== forwarderId) throw new ApiError(403, 'Không có quyền sửa chi phí này');
-    if (patch.sellAmount !== undefined && Number(patch.sellAmount) !== Number(expense.sellAmount)) {
+    if (patch.sellAmount !== undefined) {
       throw new ApiError(403, 'Giao nhận không có quyền sửa giá bán ra (doanh thu)');
     }
     const [activeLink] = await tx.select({ id: s.settlementExpenses.id })

@@ -281,7 +281,8 @@ describe('NEPO-61 lô profit rollup', () => {
     // Trip running cost flows automatically: totalCost 18M.
     await seedTrip(mct.id, shipment.id, '18000000');
 
-    const detail = await getShipmentDetail(shipment.id);
+    const detail = await getShipmentDetail(shipment.id, Role.ACCOUNTANT);
+    assert.ok(detail.profit);
     assert.equal(detail.profit.collectTotal, 30_000_000);
     assert.equal(detail.profit.payTotal, 1_000_000);
     assert.equal(detail.profit.tripCosts, 18_000_000);
@@ -313,13 +314,14 @@ describe('NEPO-61 lô profit rollup', () => {
       totalInclVat: '13100000',
     });
 
-    const detail = await getShipmentDetail(shipment.id);
+    const detail = await getShipmentDetail(shipment.id, Role.ACCOUNTANT);
+    assert.ok(detail.profit);
     assert.equal(detail.profit.revenueInclVat, 13_100_000);
     assert.equal(detail.profit.payTotal, 300_000, 'Chi trả NCC excludes nộp hộ');
     assert.equal(detail.profit.profit, 12_800_000, '13.1M Thu − 300k Chi Trả NCC');
 
     // Đối soát KHÔNG đổi: register vẫn nắm đủ cả dòng nộp hộ.
-    const register = await getLotCostRegister(shipment.id);
+    const register = await getLotCostRegister(shipment.id, Role.ACCOUNTANT);
     assert.equal(register.totals.pay, 2_300_000);
     const advanceGroup = register.groups.find((g) => g.group === FeeGroup.LINE_ADVANCE);
     assert.equal(advanceGroup?.rows.length, 1, 'nộp hộ row still listed');

@@ -21,10 +21,11 @@ const customerIds: number[] = [];
 const shipmentIds: number[] = [];
 const billingDocIds: number[] = [];
 const shipmentCostIds: number[] = [];
-let costOnNoteId = 0;   // rides the seeded note → ON_DEBIT_NOTE for billing roles
-let costPendingId = 0;  // no note line → PENDING for billing roles
+let costOnNoteId = 0;     // CUSTOMER row on debit note → hidden from OPS, ON_DEBIT_NOTE for accounting
+let costPendingId = 0;    // CUSTOMER row pending → hidden from OPS, PENDING for accounting
+let supplierCostId = 0;   // SUPPLIER row → stays visible to OPS (with null billing status)
 
-describe('shipment detail strips Báo nợ for Giao nhận (NEPO-63 QA 3b)', () => {
+describe('shipment detail & register strip Báo nợ, revenue, and profit for OPS (NEPO-63 / NEPO-91)', () => {
   before(async () => {
     const suffix = `fwd63${Date.now()}`;
     const [customer] = await db.insert(s.customers)
@@ -56,15 +57,17 @@ describe('shipment detail strips Báo nợ for Giao nhận (NEPO-63 QA 3b)', () 
       .returning({ id: s.billingDocuments.id });
     billingDocIds.push(doc.id);
 
-    // Two cost rows for the r4 register check: one already on the note
-    // (ON_DEBIT_NOTE), one untouched (PENDING) — both must read as null for
-    // Giao nhận while Kế toán keeps the derived vocabulary.
+    // Seed both CUSTOMER (Thu khách) and SUPPLIER (Trả NCC) rows: OPS must see
+    // only SUPPLIER rows (with status=null) and zero revenue/profit; ACCOUNTANT
+    // keeps all rows, collect totals, profit summary, and billing status.
     const costs = await db.insert(s.shipmentCosts).values([
       { shipmentId: shipment.id, costType: 'DOCUMENT_SERVICE', direction: 'CUSTOMER', description: 'Phí chứng từ B/L và C/O', amount: '1200000', incurredDate: '2026-11-18' },
       { shipmentId: shipment.id, costType: 'OTHER', direction: 'CUSTOMER', description: 'Phí chờ tại cảng Hải Phòng (2 ngày)', amount: '3500000', incurredDate: '2026-11-18' },
+      { shipmentId: shipment.id, costType: 'CUSTOMS_SERVICE', direction: 'SUPPLIER', description: 'Chi hộ hải quan trả NCC', amount: '400000', incurredDate: '2026-11-18' },
     ]).returning({ id: s.shipmentCosts.id });
     costOnNoteId = costs[0].id;
     costPendingId = costs[1].id;
+    supplierCostId = costs[2].id;
     shipmentCostIds.push(...costs.map((c) => c.id));
 
     await db.insert(s.billingDocumentLines).values({
@@ -92,39 +95,64 @@ describe('shipment detail strips Báo nợ for Giao nhận (NEPO-63 QA 3b)', () 
     await client.end();
   });
 
-  test('FORWARDER payload carries no embedded Báo nợ (lô itself stays visible)', async () => {
+  test('FORWARDER payload carries no Báo nợ, no CUSTOMER rows, and no profit (keeps SUPPLIER + costSummary)', async () => {
     const detail = await getShipmentDetail(shipmentIds[0], Role.FORWARDER);
     assert.equal(detail.id, shipmentIds[0]);
     assert.equal(detail.billingDocuments.length, 0);
+    assert.equal('profit' in detail, false, 'profit must be omitted for FORWARDER');
+    assert.equal(detail.costSummary?.payTotal, 400_000);
+    assert.equal(detail.costs.length, 1);
+    assert.equal(detail.costs[0].id, supplierCostId);
+    assert.equal(detail.costs[0].direction, 'SUPPLIER');
   });
 
-  test('DISPATCHER is denied too — deny-by-default outside the policy set', async () => {
+  test('DISPATCHER is denied revenue/profit/Báo nợ too — deny-by-default outside financial roles', async () => {
     const detail = await getShipmentDetail(shipmentIds[0], Role.DISPATCHER);
     assert.equal(detail.billingDocuments.length, 0);
+    assert.equal('profit' in detail, false, 'profit must be omitted for DISPATCHER');
+    assert.equal(detail.costs.every((c) => c.direction === 'SUPPLIER'), true);
   });
 
-  test('ACCOUNTANT still sees the embedded notes (3a unchanged)', async () => {
+  test('ACCOUNTANT still sees embedded notes, CUSTOMER rows, and full profit summary', async () => {
     const detail = await getShipmentDetail(shipmentIds[0], Role.ACCOUNTANT);
     assert.equal(detail.billingDocuments.length, 1);
     assert.equal(detail.billingDocuments[0].totalInclVat, 12345000);
+    assert.ok(detail.profit, 'ACCOUNTANT keeps profit summary');
+    assert.equal(detail.profit.revenueInclVat, 12_345_000);
+    assert.equal(detail.profit.collectTotal, 4_700_000);
+    assert.equal(detail.profit.payTotal, 400_000);
+    assert.equal(detail.costs.length, 3);
   });
 
-  test('r4 — FORWARDER gets null per-row billing status from the cost register', async () => {
+  test('FORWARDER register excludes CUSTOMER rows, omits collect totals, and nulls billing status', async () => {
     const register = await getLotCostRegister(shipmentIds[0], Role.FORWARDER);
     const rows = register.groups.flatMap((g) => g.rows);
-    assert.equal(rows.length, 2, 'cost rows stay visible — only the status is stripped');
-    for (const row of rows) assert.equal(row.status, null);
+    assert.equal(rows.length, 1, 'only SUPPLIER cost rows stay visible to FORWARDER');
+    assert.equal(rows[0].id, supplierCostId);
+    assert.equal(rows[0].direction, 'SUPPLIER');
+    assert.equal(rows[0].status, null);
+    assert.equal('collect' in register.totals, false, 'totals.collect omitted for FORWARDER');
+    assert.equal(register.totals.pay, 400_000);
+    for (const g of register.groups) {
+      assert.equal('collectTotal' in g, false, 'group.collectTotal omitted for FORWARDER');
+    }
   });
 
-  test('r4 — deny-by-default: no role (internal callers) gets no billing status either', async () => {
+  test('deny-by-default: no role (internal callers) gets no CUSTOMER rows, collect totals, or billing status', async () => {
     const register = await getLotCostRegister(shipmentIds[0]);
-    for (const row of register.groups.flatMap((g) => g.rows)) assert.equal(row.status, null);
+    const rows = register.groups.flatMap((g) => g.rows);
+    assert.equal(rows.every((r) => r.direction === 'SUPPLIER' && r.status === null), true);
+    assert.equal('collect' in register.totals, false);
   });
 
-  test('r4 — ACCOUNTANT keeps the derived status vocabulary (3a unchanged)', async () => {
+  test('ACCOUNTANT keeps all rows, collect totals, and derived status vocabulary', async () => {
     const register = await getLotCostRegister(shipmentIds[0], Role.ACCOUNTANT);
     const rows = register.groups.flatMap((g) => g.rows);
+    assert.equal(rows.length, 3);
+    assert.equal(register.totals.collect, 4_700_000);
+    assert.equal(register.totals.pay, 400_000);
     assert.equal(rows.find((r) => r.id === costOnNoteId)?.status, LotFeeStatus.ON_DEBIT_NOTE);
     assert.equal(rows.find((r) => r.id === costPendingId)?.status, LotFeeStatus.PENDING);
+    assert.equal(rows.find((r) => r.id === supplierCostId)?.status, LotFeeStatus.PENDING);
   });
 });

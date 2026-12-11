@@ -4,12 +4,12 @@ import { formatMoney, type StatusCounts } from '../features/trips';
 import type { tripClient } from '../api/tripClient';
 
 type Summary = Awaited<ReturnType<typeof tripClient.getTripsSummary>>;
-interface TripListHeroProps { todayLabel: string; statusCounts: StatusCounts; summary?: Summary; quickEdit: boolean; toggleQuickEdit: () => void; handleExport: () => void; onAdd: () => void; warnThreshold: number; month: number }
+interface TripListHeroProps { todayLabel: string; statusCounts: StatusCounts; summary?: Summary; quickEdit: boolean; toggleQuickEdit: () => void; handleExport: () => void; onAdd: () => void; warnThreshold: number; month: number; canViewRevenue?: boolean }
 
 /* Header + metric strip gọn (audit Gemini 23/10): hero card 340px cũ chiếm
    ~40% viewport đầu; giờ 1 hàng tiêu đề 48px + 1 strip chỉ số ~56px, không
    bar/legend (trùng tabs trạng thái bên dưới). */
-export function TripListHero({ todayLabel, statusCounts, summary, quickEdit, toggleQuickEdit, handleExport, onAdd, warnThreshold, month }: TripListHeroProps) {
+export function TripListHero({ todayLabel, statusCounts, summary, quickEdit, toggleQuickEdit, handleExport, onAdd, warnThreshold, month, canViewRevenue = true }: TripListHeroProps) {
  return (
         <section className="trip-hero-compact">
           <div className="thc-top">
@@ -64,11 +64,13 @@ export function TripListHero({ todayLabel, statusCounts, summary, quickEdit, tog
                 {(summary?.missingFuel ?? 0) > 0 ? `${summary?.missingFuel} chuyến chưa cập nhật` : 'Đã cập nhật đầy đủ'}
               </span>
             </div>
-            <div className="thc-metric">
-              <span className="thc-metric-label">Tổng giá trị lệnh</span>
-              <span className="thc-metric-value">{formatMoney(summary?.totalRevenue ?? 0)}<i>₫</i></span>
-              <span className="thc-metric-hint">Tháng {month} · mọi trạng thái</span>
-            </div>
+            {canViewRevenue && (
+              <div className="thc-metric">
+                <span className="thc-metric-label">Tổng giá trị lệnh</span>
+                <span className="thc-metric-value">{formatMoney(summary?.totalRevenue ?? 0)}<i>₫</i></span>
+                <span className="thc-metric-hint">Tháng {month} · mọi trạng thái</span>
+              </div>
+            )}
           </div>
         </section>
  );

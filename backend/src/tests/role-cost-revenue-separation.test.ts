@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import ExcelJS from 'exceljs';
 import express from 'express';
 import { eq, inArray } from 'drizzle-orm';
 import { FeeGroup, FuelMode, LotFeeStatus, Role, TripStatus } from '@tingting/shared';
@@ -29,7 +30,7 @@ const createdRouteIds: number[] = [];
 const createdCargoTypeIds: number[] = [];
 const createdShipmentIds: number[] = [];
 const createdTripIds: number[] = [];
-
+const createdSettlementIds: number[] = [];
 let server: http.Server;
 let baseUrl = '';
 let usersByRole: Record<Role, number>;
@@ -162,6 +163,10 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+    if (createdSettlementIds.length > 0) {
+      await db.delete(s.settlementExpenses).where(inArray(s.settlementExpenses.settlementId, createdSettlementIds));
+      await db.delete(s.advanceSettlements).where(inArray(s.advanceSettlements.id, createdSettlementIds));
+    }
     if (createdTripIds.length > 0) {
       await db.delete(s.tripExpenses).where(inArray(s.tripExpenses.tripId, createdTripIds));
       await db.delete(s.tripLegs).where(inArray(s.tripLegs.tripId, createdTripIds));
@@ -293,22 +298,47 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     const opsDeleteRev = await apiJson(Role.FORWARDER, 'DELETE', `/api/shipments/${shipmentId}/costs/${customerCostId}`);
     assert.equal(opsDeleteRev.status, 403);
 
-    // 7. Both OPS and ACCOUNTANT can still READ both SUPPLIER and CUSTOMER rows
+    // 7. OPS (FORWARDER & DISPATCHER) sees ONLY SUPPLIER rows and ZERO revenue/profit/collect totals;
+    //    ACCOUNTANT sees both SUPPLIER + CUSTOMER rows, collect totals, and full profit.
     const opsRegister = await apiJson(Role.FORWARDER, 'GET', `/api/shipments/${shipmentId}/costs/register`);
     assert.equal(opsRegister.status, 200);
-    const opsGroups = opsRegister.body.groups as Array<{ rows: Array<{ id: number; direction: string; status: string | null }> }>;
+    const opsGroups = opsRegister.body.groups as Array<{ rows: Array<{ id: number; direction: string; status: string | null }>; collectTotal?: number }>;
     const opsRows = opsGroups.flatMap((g) => g.rows);
     assert.ok(opsRows.some((r) => r.id === supplierCostId && r.direction === 'SUPPLIER'));
-    assert.ok(opsRows.some((r) => r.id === customerCostId && r.direction === 'CUSTOMER'));
+    assert.equal(opsRows.some((r) => r.id === customerCostId || r.direction === 'CUSTOMER'), false, 'FORWARDER must not receive CUSTOMER rows');
     for (const row of opsRows) assert.equal(row.status, null, 'Báo nợ status stays stripped for FORWARDER');
+    for (const g of opsGroups) assert.equal('collectTotal' in g, false, 'group.collectTotal stripped for FORWARDER');
+    assert.equal('collect' in (opsRegister.body.totals as Record<string, unknown>), false, 'totals.collect stripped for FORWARDER');
+
+    const opsDetail = await apiJson(Role.FORWARDER, 'GET', `/api/shipments/${shipmentId}`);
+    assert.equal(opsDetail.status, 200);
+    assert.equal('profit' in opsDetail.body, false, 'shipment.profit stripped for FORWARDER');
+    const opsDetailCosts = opsDetail.body.costs as Array<{ direction: string }>;
+    assert.equal(opsDetailCosts.every((c) => c.direction === 'SUPPLIER'), true);
+    const opsDetailTrips = opsDetail.body.trips as Array<Record<string, unknown>>;
+    assert.ok(opsDetailTrips.length >= 1);
+    for (const t of opsDetailTrips) {
+      assert.equal('revenue' in t, false, 'shipment.trips[].revenue stripped for FORWARDER');
+      assert.equal('grossProfit' in t, false, 'shipment.trips[].grossProfit stripped for FORWARDER');
+    }
+
+    const dispDetail = await apiJson(Role.DISPATCHER, 'GET', `/api/shipments/${shipmentId}`);
+    assert.equal(dispDetail.status, 200);
+    assert.equal('profit' in dispDetail.body, false, 'shipment.profit stripped for DISPATCHER');
+    assert.equal((dispDetail.body.costs as Array<{ direction: string }>).every((c) => c.direction === 'SUPPLIER'), true);
 
     const acctRegister = await apiJson(Role.ACCOUNTANT, 'GET', `/api/shipments/${shipmentId}/costs/register`);
     assert.equal(acctRegister.status, 200);
-    const acctGroups = acctRegister.body.groups as Array<{ rows: Array<{ id: number; direction: string; status: string | null }> }>;
+    const acctGroups = acctRegister.body.groups as Array<{ rows: Array<{ id: number; direction: string; status: string | null }>; collectTotal?: number }>;
     const acctRows = acctGroups.flatMap((g) => g.rows);
     assert.ok(acctRows.some((r) => r.id === supplierCostId && r.direction === 'SUPPLIER'));
     assert.ok(acctRows.some((r) => r.id === customerCostId && r.direction === 'CUSTOMER' && r.status === LotFeeStatus.PENDING));
+    assert.equal((acctRegister.body.totals as Record<string, unknown>).collect, 400_000);
 
+    const acctDetail = await apiJson(Role.ACCOUNTANT, 'GET', `/api/shipments/${shipmentId}`);
+    assert.equal(acctDetail.status, 200);
+    assert.ok(acctDetail.body.profit, 'ACCOUNTANT sees full shipment.profit');
+    assert.equal((acctDetail.body.trips as Array<Record<string, unknown>>)[0].revenue, 4_000_000);
     // 8. ACCOUNTANT is unrestricted on cost lines (can edit SUPPLIER, create/delete CUSTOMER)
     //    but STILL cannot edit the lô master or delete lô documents
     const acctEditSupplier = await apiJson(Role.ACCOUNTANT, 'PUT', `/api/shipments/${shipmentId}/costs/${supplierCostId}`, {
@@ -372,16 +402,24 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     });
     assert.equal(dispRevEdit.status, 403);
 
-    // DISPATCHER can update operating costs while omitting revenue -> 200, revenue preserved
+    // DISPATCHER cannot probe stored revenue via value-equality oracle (exact match still 403!)
+    const dispRevOracle = await apiJson(Role.DISPATCHER, 'PUT', `/api/trips/${tripId}/actuals`, {
+      fuelMode: FuelMode.AUTO,
+      revenueEmptyReturn: 4_000_000,
+    });
+    assert.equal(dispRevOracle.status, 403);
+
+    // DISPATCHER can update operating costs while omitting revenue -> 200; revenue preserved in DB, stripped from response
     const dispCostEdit = await apiJson(Role.DISPATCHER, 'PUT', `/api/trips/${tripId}/actuals`, {
       fuelMode: FuelMode.AUTO,
       tollsAddition: 650_000,
     });
     assert.equal(dispCostEdit.status, 200);
-    assert.equal(Number(dispCostEdit.body.revenue), 4_000_000);
+    assert.equal('revenue' in dispCostEdit.body, false, 'trip revenue stripped from PUT /actuals for DISPATCHER');
+    assert.equal('grossProfit' in dispCostEdit.body, false, 'grossProfit stripped from PUT /actuals for DISPATCHER');
     assert.equal(Number(dispCostEdit.body.tollsAddition), 650_000);
-
-    // DISPATCHER cannot modify revenue via POST /bulk-figures
+    const [tripAfterDispCost] = await db.select({ revenue: s.trips.revenue }).from(s.trips).where(eq(s.trips.id, tripId));
+    assert.equal(Number(tripAfterDispCost.revenue), 4_000_000);
     const dispBulk = await apiJson(Role.DISPATCHER, 'POST', '/api/trips/bulk-figures', {
       updates: [{
         tripId,
@@ -412,7 +450,7 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     });
     assert.equal(fwdWithSell.status, 403);
 
-    // FORWARDER creates cost-only expense -> 201 with sellAmount = 0
+    // FORWARDER creates cost-only expense -> 201 with sellAmount stripped from response (0 in DB)
     const fwdCostOnly = await apiJson(Role.FORWARDER, 'POST', '/api/forwarder/me/expenses', {
       tripId,
       expenseType: 'CUSTOMS',
@@ -422,31 +460,42 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     });
     assert.equal(fwdCostOnly.status, 201);
     assert.equal(Number(fwdCostOnly.body.buyAmount), 400_000);
-    assert.equal(Number(fwdCostOnly.body.sellAmount), 0);
+    assert.equal('sellAmount' in fwdCostOnly.body, false, 'sellAmount stripped from POST /forwarder/me/expenses');
     const expenseId = Number(fwdCostOnly.body.id);
 
-    // ACCOUNTANT enters sellAmount (432k incl. VAT) -> 200
+    // ACCOUNTANT enters sellAmount (432k incl. VAT) -> 200 and still sees sellAmount
     const acctSetSell = await apiJson(Role.ACCOUNTANT, 'PUT', `/api/trips/${tripId}/expenses/${expenseId}`, {
       sellAmount: 432_000,
     });
     assert.equal(acctSetSell.status, 200);
     assert.equal(Number(acctSetSell.body.sellAmount), 432_000);
 
-    // FORWARDER cannot overwrite sellAmount on PATCH -> 403
+    // FORWARDER cannot overwrite or probe sellAmount on PATCH -> 403 (even with exact match!)
     const fwdPatchSell = await apiJson(Role.FORWARDER, 'PATCH', `/api/forwarder/me/expenses/${expenseId}`, {
-      sellAmount: 500_000,
+      sellAmount: 432_000,
     });
     assert.equal(fwdPatchSell.status, 403);
 
-    // FORWARDER can still update buyAmount (omitting sellAmount) without clobbering Accountant's sellAmount
+    // FORWARDER can still update buyAmount (omitting sellAmount); sellAmount preserved in DB, stripped from response
     const fwdPatchBuy = await apiJson(Role.FORWARDER, 'PATCH', `/api/forwarder/me/expenses/${expenseId}`, {
       buyAmount: 410_000,
     });
     assert.equal(fwdPatchBuy.status, 200);
     assert.equal(Number(fwdPatchBuy.body.buyAmount), 410_000);
-    assert.equal(Number(fwdPatchBuy.body.sellAmount), 432_000);
+    assert.equal('sellAmount' in fwdPatchBuy.body, false, 'sellAmount stripped from PATCH /forwarder/me/expenses');
+    const [expAfterFwdPatch] = await db.select({ sellAmount: s.tripExpenses.sellAmount }).from(s.tripExpenses).where(eq(s.tripExpenses.id, expenseId));
+    assert.equal(Number(expAfterFwdPatch.sellAmount), 432_000);
 
-    // DISPATCHER cannot set sellAmount on POST/PUT /api/trips/:id/expenses -> 403
+    // FORWARDER trip detail hides sellAmount on expenses
+    const fwdTripDetail = await apiJson(Role.FORWARDER, 'GET', `/api/forwarder/me/trips/${tripId}`);
+    assert.equal(fwdTripDetail.status, 200);
+    const fwdExps = fwdTripDetail.body.expenses as Array<Record<string, unknown>>;
+    assert.ok(fwdExps.length >= 1);
+    for (const exp of fwdExps) {
+      assert.equal('sellAmount' in exp, false, 'sellAmount stripped from GET /forwarder/me/trips/:id');
+    }
+
+    // DISPATCHER cannot set or probe sellAmount on POST/PUT /api/trips/:id/expenses -> 403
     const dispPostSell = await apiJson(Role.DISPATCHER, 'POST', `/api/trips/${tripId}/expenses`, {
       expenseType: 'LIFTING',
       buyAmount: 300_000,
@@ -456,9 +505,145 @@ describe('role-based cost vs revenue separation (shipments + trips)', () => {
     assert.equal(dispPostSell.status, 403);
 
     const dispPutSell = await apiJson(Role.DISPATCHER, 'PUT', `/api/trips/${tripId}/expenses/${expenseId}`, {
-      sellAmount: 999_000,
+      sellAmount: 432_000,
     });
     assert.equal(dispPutSell.status, 403);
+
+    // DISPATCHER reads across /api/trips/* strip all revenue/profit/sellAmount fields & 403 financial sub-endpoints
+    const dispTripList = await apiJson(Role.DISPATCHER, 'GET', '/api/trips?dateFrom=2026-12-01&dateTo=2026-12-31');
+    assert.equal(dispTripList.status, 200);
+    const dispTripItem = (dispTripList.body.items as Array<Record<string, unknown>>).find((t) => Number(t.id) === tripId)!;
+    assert.ok(dispTripItem);
+    for (const key of ['revenue', 'revenueEmptyReturn', 'revenueCombine', 'customerCommission', 'vatRate', 'grossProfit']) {
+      assert.equal(key in dispTripItem, false, `GET /api/trips must omit ${key} for DISPATCHER`);
+    }
+
+    const dispTripDetail = await apiJson(Role.DISPATCHER, 'GET', `/api/trips/${tripId}`);
+    assert.equal(dispTripDetail.status, 200);
+    for (const key of ['revenue', 'revenueEmptyReturn', 'revenueCombine', 'revenueOriginal', 'customerCommission', 'vatRate', 'grossProfit']) {
+      assert.equal(key in dispTripDetail.body, false, `GET /api/trips/:id must omit ${key} for DISPATCHER`);
+    }
+
+    const dispSummary = await apiJson(Role.DISPATCHER, 'GET', '/api/trips/summary?dateFrom=2026-12-01&dateTo=2026-12-31');
+    assert.equal(dispSummary.status, 200);
+    assert.equal('totalRevenue' in dispSummary.body, false, 'GET /api/trips/summary must omit totalRevenue for DISPATCHER');
+
+    const dispStats = await apiJson(Role.DISPATCHER, 'GET', '/api/trips/stats?dateFrom=2026-12-01&dateTo=2026-12-31');
+    assert.equal(dispStats.status, 200);
+    assert.equal('totalRevenue' in dispStats.body, false, 'GET /api/trips/stats must omit totalRevenue for DISPATCHER');
+
+    const dispUsageStats = await apiJson(Role.DISPATCHER, 'GET', '/api/trips/usage-stats?month=2026-12');
+    assert.equal(dispUsageStats.status, 403, 'GET /api/trips/usage-stats must 403 for DISPATCHER');
+
+    const dispAdjustments = await apiJson(Role.DISPATCHER, 'GET', `/api/trips/${tripId}/adjustments`);
+    assert.equal(dispAdjustments.status, 403, 'GET /api/trips/:id/adjustments must 403 for DISPATCHER');
+
+    const dispDispatchIdempotent = await apiJson(Role.DISPATCHER, 'POST', `/api/trips/${tripId}/dispatch`);
+    assert.equal(dispDispatchIdempotent.status, 403, 'POST /api/trips/:id/dispatch must 403 even when trip is already IN_TRANSIT');
+
+    const dispTripExpenses = await apiJson(Role.DISPATCHER, 'GET', `/api/trips/${tripId}/expenses`);
+    assert.equal(dispTripExpenses.status, 200);
+    for (const exp of dispTripExpenses.body.items as Array<Record<string, unknown>>) {
+      assert.equal('sellAmount' in exp, false, 'GET /api/trips/:id/expenses must omit sellAmount for DISPATCHER');
+      assert.equal('issuedDebitNoteNumber' in exp, false, 'GET /api/trips/:id/expenses must omit issuedDebitNoteNumber for DISPATCHER');
+    }
+
+    const dispLedger = await apiJson(Role.DISPATCHER, 'GET', '/api/trips/ledger?from=2026-12-01&to=2026-12-31');
+    assert.equal(dispLedger.status, 200);
+    const dispLedgerRow = (dispLedger.body.rows as Array<Record<string, unknown>>).find((r) => Number(r.id) === tripId)!;
+    assert.ok(dispLedgerRow);
+    assert.equal('revenue' in dispLedgerRow, false, 'GET /api/trips/ledger must omit revenue for DISPATCHER');
+    assert.equal('grossProfit' in dispLedgerRow, false, 'GET /api/trips/ledger must omit grossProfit for DISPATCHER');
+    for (const entry of (dispLedgerRow.expenseRollup as Array<Record<string, unknown>>)) {
+      assert.equal('sellTotal' in entry, false, 'ledger expenseRollup must omit sellTotal for DISPATCHER');
+    }
+
+    // ACCOUNTANT still sees ALL revenue/profit/sellAmount fields across trips, summary, ledger, and adjustments
+    const acctTripDetail = await apiJson(Role.ACCOUNTANT, 'GET', `/api/trips/${tripId}`);
+    assert.equal(acctTripDetail.status, 200);
+    assert.equal(Number(acctTripDetail.body.revenue), 5_200_000);
+    assert.equal('grossProfit' in acctTripDetail.body, true);
+
+    const acctSummary = await apiJson(Role.ACCOUNTANT, 'GET', '/api/trips/summary?dateFrom=2026-12-01&dateTo=2026-12-31');
+    assert.equal(acctSummary.status, 200);
+    assert.equal(typeof acctSummary.body.totalRevenue, 'number');
+
+    const acctAdjustments = await apiJson(Role.ACCOUNTANT, 'GET', `/api/trips/${tripId}/adjustments`);
+    assert.equal(acctAdjustments.status, 200);
+
+    const acctTripExpenses = await apiJson(Role.ACCOUNTANT, 'GET', `/api/trips/${tripId}/expenses`);
+    assert.equal(acctTripExpenses.status, 200);
+    const acctExp = (acctTripExpenses.body.items as Array<Record<string, unknown>>).find((e) => Number(e.id) === expenseId)!;
+    assert.equal(Number(acctExp.sellAmount), 432_000);
+
+    // Ledger Excel export strips revenue & gross-profit columns for DISPATCHER, keeps them for ACCOUNTANT
+    const readHeaders = async (role: Role) => {
+      const res = await fetch(`${baseUrl}/api/trips/ledger/export?from=2026-12-01&to=2026-12-31`, {
+        headers: {
+          'x-test-role': role,
+          'x-test-user-id': String(usersByRole[role]),
+        },
+      });
+      assert.equal(res.status, 200);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf as unknown as ArrayBuffer);
+      const ws = wb.worksheets[0];
+      const rowValues = ws.getRow(1).values;
+      return Array.isArray(rowValues) ? rowValues.filter((v): v is string => typeof v === 'string') : [];
+    };
+    const dispXlsxHeaders = await readHeaders(Role.DISPATCHER);
+    for (const forbidden of ['Cước VC', 'Phí nâng hạ', 'Phí xếp hạ', 'Phí khác', '(LN gộp tạm tính)']) {
+      assert.equal(dispXlsxHeaders.includes(forbidden), false, `DISPATCHER ledger export must omit column "${forbidden}"`);
+    }
+    assert.equal(dispXlsxHeaders.includes('Tổng chi phí'), true);
+
+    const acctXlsxHeaders = await readHeaders(Role.ACCOUNTANT);
+    assert.equal(acctXlsxHeaders.includes('Cước VC'), true);
+    assert.equal(acctXlsxHeaders.includes('(LN gộp tạm tính)'), true);
+
+    // Forwarder advance settlements strip sellAmount & submittedSellAmount even when stored in adjustedSnapshot JSONB
+    const [settlement] = await db.insert(s.advanceSettlements).values({
+      code: `HU-${suffix.slice(-6)}`,
+      forwarderId: usersByRole[Role.FORWARDER],
+      totalExpenseAmount: '410000',
+      refundAmount: '0',
+      reimbursementAmount: '410000',
+      status: 'PENDING',
+    }).returning({ id: s.advanceSettlements.id });
+    createdSettlementIds.push(settlement.id);
+    await db.insert(s.settlementExpenses).values({
+      settlementId: settlement.id,
+      tripExpenseId: expenseId,
+      originalBuyAmount: '410000',
+      adjustedBuyAmount: '410000',
+      submittedSellAmount: '432000',
+      originalSnapshot: { buyAmount: '410000', sellAmount: '432000' },
+      adjustedSnapshot: { buyAmount: '410000', sellAmount: '432000' },
+    });
+    const fwdSettlementList = await apiJson(Role.FORWARDER, 'GET', '/api/forwarder/me/advance-settlements');
+    assert.equal(fwdSettlementList.status, 200);
+    const listedItems = Array.isArray(fwdSettlementList.body.items) ? fwdSettlementList.body.items : [];
+    const fwdListed = listedItems.find(
+      (it): it is Record<string, unknown> => !!it && typeof it === 'object' && 'id' in it && Number(it.id) === settlement.id,
+    );
+    assert.ok(fwdListed);
+    const listedLinked = Array.isArray(fwdListed.linkedExpenses) ? fwdListed.linkedExpenses : [];
+    assert.ok(listedLinked.length >= 1);
+    for (const le of listedLinked) {
+      assert.ok(le && typeof le === 'object');
+      assert.equal('sellAmount' in le, false, 'GET /forwarder/me/advance-settlements must strip snapshot sellAmount');
+      assert.equal('submittedSellAmount' in le, false, 'GET /forwarder/me/advance-settlements must strip submittedSellAmount');
+    }
+    const fwdSettlementDetail = await apiJson(Role.FORWARDER, 'GET', `/api/forwarder/me/advance-settlements/${settlement.id}`);
+    assert.equal(fwdSettlementDetail.status, 200);
+    const detailLinked = Array.isArray(fwdSettlementDetail.body.linkedExpenses) ? fwdSettlementDetail.body.linkedExpenses : [];
+    assert.ok(detailLinked.length >= 1);
+    for (const le of detailLinked) {
+      assert.ok(le && typeof le === 'object');
+      assert.equal('sellAmount' in le, false, 'GET /forwarder/me/advance-settlements/:id must strip sellAmount');
+      assert.equal('submittedSellAmount' in le, false, 'GET /forwarder/me/advance-settlements/:id must strip submittedSellAmount');
+    }
 
     // ADMIN has full access on trip revenue & ancillary sellAmount
     const adminEdit = await apiJson(Role.ADMIN, 'PUT', `/api/trips/${tripId}/actuals`, {

@@ -38,7 +38,7 @@ Cổng thông tin nhân viên giao nhận (Forwarder Portal) dành cho vai trò 
 | `INSPECTION_SVC` | Phí phục vụ kiểm hóa | Diễn giải chi tiết | Cộng thêm phí quản lý |
 | `OTHER` | Phí chi hộ khác | Diễn giải chi tiết, Số container | Theo từng trường hợp (có thể = 0) |
 
-> Tất cả mặc định là `FORWARDER_ADVANCE`. **Giao nhận chỉ nhập giá mua vào (chi phí)**; trường **Giá bán ra** trên cổng Giao nhận ở chế độ chỉ đọc — giá báo khách (doanh thu, gồm VAT/markup) do **Kế toán** nhập/sửa trên trang chuyến (Dịch vụ đi kèm) và dùng để lên Báo nợ. Khoản chi Ops vừa kê có giá bán ra = 0 cho tới khi Kế toán nhập. Xem PRODUCT-SPECS §4.6.1 để biết quy tắc đầy đủ.
+> Tất cả mặc định là `FORWARDER_ADVANCE`. **Giao nhận chỉ nhập giá mua vào (chi phí)** và **không xem giá bán ra**: giá báo khách (doanh thu, gồm VAT/markup) do **Kế toán** nhập/sửa trên trang chuyến (Dịch vụ đi kèm) và dùng để lên Báo nợ. API cổng Giao nhận không trả `sellAmount`/`submittedSellAmount` ở chi phí, chi tiết chuyến hay phiếu thanh toán; gửi kèm `sellAmount` khi tạo/sửa → 403. Xem PRODUCT-SPECS §4.6.1 để biết quy tắc đầy đủ.
 
 ### 1.4 API Endpoints
 
@@ -47,10 +47,10 @@ Cổng thông tin nhân viên giao nhận (Forwarder Portal) dành cho vai trò 
 | Method | Path | Auth | Mô tả |
 |--------|------|------|-------|
 | `GET` | `/api/forwarder/me/trips` | JWT + forwarder_portal:read | Danh sách tất cả chuyến (không có trường tài chính) |
-| `GET` | `/api/forwarder/me/trips/:id` | JWT + forwarder_portal:read | Chi tiết chuyến + containers + chi phí |
+| `GET` | `/api/forwarder/me/trips/:id` | JWT + forwarder_portal:read | Chi tiết chuyến + containers + chi phí (không có `sellAmount`) |
 | `POST` | `/api/forwarder/me/trips/:tripId/containers` | JWT + forwarder_portal:write | Thêm số container/seal |
-| `POST` | `/api/forwarder/me/expenses` | JWT + forwarder_portal:write | Ghi nhận chi phí phát sinh (chỉ giá mua vào; gửi `sellAmount` > 0 → 403) |
-| `PATCH` | `/api/forwarder/me/expenses/:id` | JWT + forwarder_portal:write | Sửa chi phí của chính mình khi chưa gửi kế toán (sửa `sellAmount` → 403) |
+| `POST` | `/api/forwarder/me/expenses` | JWT + forwarder_portal:write | Ghi nhận chi phí phát sinh (chỉ giá mua vào; gửi `sellAmount` > 0 → 403; phản hồi không có `sellAmount`) |
+| `PATCH` | `/api/forwarder/me/expenses/:id` | JWT + forwarder_portal:write | Sửa chi phí của chính mình khi chưa gửi kế toán (gửi kèm `sellAmount` → 403; phản hồi không có `sellAmount`) |
 | `DELETE` | `/api/forwarder/me/expenses/:id` | JWT + forwarder_portal:write | Xóa chi phí (chỉ của mình) |
 | `PUT` | `/api/forwarder/me/trips/:tripId/expense-completion` | JWT + forwarder_portal:write | Xác nhận/mở lại kê khai theo container hoặc chi phí chung |
 | `GET` | `/api/forwarder/me/advance-requests` | JWT + forwarder_portal:read | Danh sách yêu cầu tạm ứng của chính mình |
@@ -115,7 +115,7 @@ Mỗi card chuyến có **badge nhỏ** ở góc trên phải hiển thị màu 
 - **Phần Container/Seal:** Danh sách số container đã nhập + nút "Thêm" để mở form nhập mới
   - Form nhập: Số container (bắt buộc), Số seal (tuỳ chọn), Ghi chú (tuỳ chọn)
 - **Phần Chi phí phát sinh:** Danh sách chi phí đã ghi + nút "Thêm" để mở form
-  - Form nhập: Loại chi phí (dropdown), Giá mua vào (VNĐ), Giá bán ra (VNĐ — **chỉ đọc**, Kế toán nhập), Đối tác cung cấp (dropdown), Hình thức chi (COMPANY_DIRECT / FORWARDER_ADVANCE), Số hóa đơn, Ngày hóa đơn, Số tờ khai (hải quan), Ghi chú.
+  - Form nhập: Loại chi phí (dropdown), Giá mua vào (VNĐ), Đối tác cung cấp (dropdown), Hình thức chi (COMPANY_DIRECT / FORWARDER_ADVANCE), Số hóa đơn, Ngày hóa đơn, Số tờ khai (hải quan), Ghi chú. Không có ô Giá bán ra — Ops không xem doanh thu.
   - Chi phí được nhóm theo từng container và nhóm "Chi phí chung"; mỗi nhóm có nút **Đã kê xong/Mở lại**.
   - Mỗi chi phí có nút sửa và xóa khi do chính mình tạo và chưa nằm trong phiếu hoàn ứng đang xử lý.
   - Thêm/sửa/xóa một khoản làm nhóm tương ứng quay lại trạng thái **Đang kê**.
@@ -141,7 +141,7 @@ Mỗi card chuyến có **badge nhỏ** ở góc trên phải hiển thị màu 
 2. Click nút **"Thêm"** ở phần Chi phí phát sinh
 3. Chọn **Loại chi phí** từ dropdown (Nâng container / Hạ container / Cân hàng / Hải quan / Hạ tầng / Kiểm hóa / Phục vụ kiểm hóa / Khác)
 4. Nhập **Giá mua vào VNĐ** (số dương)
-5. **Giá bán ra VNĐ** chỉ đọc — Kế toán nhập giá báo khách sau (Ops không nhập doanh thu)
+5. (Không có bước giá bán ra — Kế toán nhập giá báo khách sau; Ops không xem doanh thu)
 6. Nhập các thông tin hóa đơn (nếu có): Số hóa đơn, Ngày hóa đơn, Số tờ khai hải quan.
 7. Chọn **Hình thức chi**: COMPANY_DIRECT hoặc FORWARDER_ADVANCE.
 8. Nhập **Ghi chú** (tuỳ chọn)

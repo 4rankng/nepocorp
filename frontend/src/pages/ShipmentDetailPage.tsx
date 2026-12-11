@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, PencilLine, Plus, Receipt, Send, Trash2 } from 'lucide-react';
 import {
   allowedShipmentCostDirections,
+  canViewRevenue,
   canWriteShipmentCostDirection,
   FeeGroup,
   Role,
@@ -69,6 +70,7 @@ import {
   canCreateBillingDocuments,
   canManageBillingDocuments,
   canSeeBillingDocuments,
+  costSummaryRows,
   cutoffDaysLeft,
   flowTypeLabel,
   formatFileSize,
@@ -133,7 +135,7 @@ export default function ShipmentDetailPage() {
   // NEPO-63 (QA 3b) — the whole 'Giấy báo nợ theo lô' section is hidden for
   // roles the server strips the embedded notes for; gncapture sees no Báo nợ.
   const canSeeBilling = canSeeBillingDocuments(user?.role);
-
+  const showRevenue = canViewRevenue(user?.role);
   const { data: shipment, isLoading } = useShipmentDetail(id);
   const { data: register } = useShipmentCostRegister(id);
 
@@ -432,14 +434,16 @@ export default function ShipmentDetailPage() {
 
   const flow = flowTypeLabel(shipment.flowType);
   const route = routeText(shipment.pol, shipment.pod);
-  const profit = profitRows(shipment.profit);
+  const stripRows = showRevenue && shipment.profit
+    ? profitRows(shipment.profit)
+    : costSummaryRows(shipment.costSummary ?? shipment.profit);
 
   return (
     <div className="shipment-detail">
       <Breadcrumbs
         className="shipment-list-page__crumbs"
         items={[
-          { label: 'Tổng quan', to: '/dashboard' },
+          ...(showRevenue ? [{ label: 'Tổng quan', to: '/dashboard' }] : []),
           { label: 'Lô hàng', to: '/shipments' },
           { label: shipment.shipmentCode },
         ]}
@@ -459,17 +463,19 @@ export default function ShipmentDetailPage() {
         }
       />
 
-      {/* Profit strip */}
-      <div className="shipment-band">
-        {profit.map((row) => (
-          <div key={row.key} className="shipment-band__total" title={row.title}>
-            <span className="shipment-band__label">{row.label}</span>
-            <span className={`shipment-band__amount${row.valueClassName === 'is-negative' ? ' is-negative' : ''}`}>
-              {formatCurrency(row.value)}
-            </span>
-          </div>
-        ))}
-      </div>
+      {/* Profit / cost summary strip */}
+      {stripRows.length > 0 && (
+        <div className="shipment-band">
+          {stripRows.map((row) => (
+            <div key={row.key} className="shipment-band__total" title={row.title}>
+              <span className="shipment-band__label">{row.label}</span>
+              <span className={`shipment-band__amount${row.valueClassName === 'is-negative' ? ' is-negative' : ''}`}>
+                {formatCurrency(row.value)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="shipment-detail__grid">
         <div>
@@ -484,16 +490,22 @@ export default function ShipmentDetailPage() {
               )}
             </div>
 
-            {(register?.groups ?? []).map((group) => (
+            {(register?.groups ?? []).map((group) => {
+              const visibleRows = showRevenue
+                ? group.rows
+                : group.rows.filter((row) => row.direction !== 'CUSTOMER');
+              return (
               <div key={group.group}>
                 <div className="lot-register__group-header">
                   <span>{group.label}</span>
                   <span className="lot-register__group-totals">
-                    <span className="is-collect">Thu {formatCurrency(group.collectTotal)}</span>
+                    {showRevenue && (
+                      <span className="is-collect">Thu {formatCurrency(group.collectTotal ?? 0)}</span>
+                    )}
                     <span className="is-pay">Chi {formatCurrency(group.payTotal)}</span>
                   </span>
                 </div>
-                {group.rows.length > 0 && (
+                {visibleRows.length > 0 && (
                   <div className="table-scroll">
                     <table className="lot-register__table">
                     <thead>
@@ -507,7 +519,7 @@ export default function ShipmentDetailPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {group.rows.map((row) => (
+                      {visibleRows.map((row) => (
                         <tr key={row.id}>
                           <td>
                             {row.description}
@@ -576,7 +588,8 @@ export default function ShipmentDetailPage() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
 
             {/* Chi phí chuyển xe — derived, never manually bookable. */}
             <div className="lot-register__group-header">
@@ -604,12 +617,14 @@ export default function ShipmentDetailPage() {
             )}
 
             <div className="lot-register__totals">
-              <div className="lot-register__totals-item">
-                <span className="lot-register__totals-label">Tổng thu khách</span>
-                <span className="lot-register__totals-value is-collect">
-                  {formatCurrency(register?.totals.collect ?? 0)}
-                </span>
-              </div>
+              {showRevenue && (
+                <div className="lot-register__totals-item">
+                  <span className="lot-register__totals-label">Tổng thu khách</span>
+                  <span className="lot-register__totals-value is-collect">
+                    {formatCurrency(register?.totals.collect ?? 0)}
+                  </span>
+                </div>
+              )}
               <div className="lot-register__totals-item">
                 <span className="lot-register__totals-label">Tổng trả NCC</span>
                 <span className="lot-register__totals-value is-pay">
@@ -729,7 +744,9 @@ export default function ShipmentDetailPage() {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div className="lot-register__fx">DT {formatCurrency(trip.revenue ?? 0)}</div>
+                  {showRevenue && (
+                    <div className="lot-register__fx">DT {formatCurrency(trip.revenue ?? 0)}</div>
+                  )}
                   <div className="lot-register__fx">CP {formatCurrency(trip.totalCost ?? 0)}</div>
                 </div>
               </div>

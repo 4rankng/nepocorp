@@ -56,9 +56,18 @@ export function isFinancialRole(role: Role | string | undefined): boolean {
   return !!role && (FINANCIAL_ROLES as readonly string[]).includes(role);
 }
 
+/** Roles allowed to view customer-facing revenue (trip freight revenue,
+ *  customer commission, ancillary sellAmount, shipment Thu khách) and
+ *  profit/loss figures (grossProfit, lot profit, margins). Matches the roles
+ *  allowed to enter/edit revenue (ADMIN, MANAGER, ACCOUNTANT); OPS roles
+ *  (DISPATCHER, FORWARDER) see and enter costs only. */
+export function canViewRevenue(role: Role | string | null | undefined): boolean {
+  return isFinancialRole(role ?? undefined);
+}
+
 /** Roles allowed to enter/edit customer-facing revenue (trip freight revenue,
  *  customer commission, and ancillary sellAmount). Ops roles (DISPATCHER,
- *  FORWARDER) enter costs only while still viewing revenue. */
+ *  FORWARDER) enter and view costs only. */
 export function canEditTripRevenue(role: Role | string | null | undefined): boolean {
   return isFinancialRole(role ?? undefined);
 }
@@ -553,8 +562,8 @@ export const SHIPMENT_COST_EDIT_ROLES: readonly Role[] = [...SHIPMENT_WRITE_ROLE
 
 export type ShipmentCostDirection = 'CUSTOMER' | 'SUPPLIER';
 
-/** Roles allowed to create/edit/delete CUSTOMER ('Thu khách' = doanh thu báo KH)
- *  cost lines on a shipment. Ops (FORWARDER) is strictly read-only on revenue lines. */
+/** Roles allowed to create/edit/delete/view CUSTOMER ('Thu khách' = doanh thu báo KH)
+ *  cost lines on a shipment. Ops (FORWARDER/DISPATCHER) see and edit Trả NCC only. */
 export const SHIPMENT_REVENUE_WRITE_ROLES: readonly Role[] = [
   Role.ADMIN,
   Role.MANAGER,

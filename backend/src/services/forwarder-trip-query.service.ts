@@ -203,7 +203,6 @@ export async function getForwarderTripDetail(tripId: number, _forwarderId: numbe
     forwarderId: s.tripExpenses.forwarderId,
     expenseType: s.tripExpenses.expenseType,
     buyAmount: s.tripExpenses.buyAmount,
-    sellAmount: s.tripExpenses.sellAmount,
     settlementMethod: s.tripExpenses.settlementMethod,
     supplierId: s.tripExpenses.supplierId,
     supplierName: s.suppliers.name,
