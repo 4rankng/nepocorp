@@ -4,9 +4,10 @@ import { FuelModeToggle } from './FuelModeToggle';
 import { InputWithPrefix } from './InputWithPrefix';
 import { CheckboxCard } from './CheckboxCard';
 import { SectionDivider } from './SectionDivider';
+import { useAuth } from '../../hooks/useAuth';
 import { useTripFormContext } from '../../hooks/useTripFormContext';
 import { FuelAllocationEditor } from './FuelAllocationEditor';
-import { computeDriverRoadAllowance } from '@tingting/shared';
+import { canEditTripRevenue, computeDriverRoadAllowance } from '@tingting/shared';
 
 interface FuelTollsRevenueCardProps {
   collapsible?: boolean;
@@ -14,8 +15,9 @@ interface FuelTollsRevenueCardProps {
 }
 
 export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelTollsRevenueCardProps) {
+  const auth = useAuth();
+  const canEditRevenue = auth?.user ? canEditTripRevenue(auth.user.role) : true;
   const form = useTripFormContext();
-
   return (
     <CardSection
       number={3}
@@ -167,7 +169,10 @@ export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelToll
         </div>
         <div className="field">
           <label>Doanh thu đóng/ trả hàng</label>
-          <InputWithPrefix value={form.revenueEmptyReturn} onChange={form.setRevenueEmptyReturn} placeholder="4.200.000" prefix="₫" mono type="money" />
+          <InputWithPrefix value={form.revenueEmptyReturn} onChange={form.setRevenueEmptyReturn} placeholder="4.200.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
+          {!canEditRevenue && (
+            <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+          )}
           {form.suggestedPrice !== null && (
             <div style={{ fontSize: 'var(--fs-body)', color: 'var(--fg-3)', marginTop: 4 }}>
               Gợi ý từ bảng giá: {form.suggestedPrice.toLocaleString('vi-VN')} ₫{Number(form.containerCount) > 1 ? ` × ${form.containerCount} cont = ${(form.suggestedPrice * Number(form.containerCount)).toLocaleString('vi-VN')} ₫` : ''}
@@ -176,11 +181,11 @@ export function FuelTollsRevenueCard({ collapsible, defaultCollapsed }: FuelToll
         </div>
         <div className="field">
           <label>Doanh thu kết hợp</label>
-          <InputWithPrefix value={form.revenueCombine} onChange={form.setRevenueCombine} placeholder="2.000.000" prefix="₫" mono type="money" />
+          <InputWithPrefix value={form.revenueCombine} onChange={form.setRevenueCombine} placeholder="2.000.000" prefix="₫" mono type="money" disabled={!canEditRevenue} />
         </div>
         <div className="field">
           <label>Hoa hồng khách hàng (₫)</label>
-          <InputWithPrefix value={form.customerCommission} onChange={form.setCustomerCommission} placeholder="0" prefix="₫" mono type="money" />
+          <InputWithPrefix value={form.customerCommission} onChange={form.setCustomerCommission} placeholder="0" prefix="₫" mono type="money" disabled={!canEditRevenue} />
           <div className="tc-field-hint">
             Trừ trực tiếp vào doanh thu chuyến. Mặc định 0 = không có hoa hồng.
           </div>

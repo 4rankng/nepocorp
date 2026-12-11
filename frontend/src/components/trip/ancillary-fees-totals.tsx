@@ -46,4 +46,5 @@ export interface AncillaryFeesCardProps {
   tripId: number;
   readOnly?: boolean;
   hideAddButton?: boolean;
+  canEditRevenue?: boolean;
 }

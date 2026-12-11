@@ -41,7 +41,7 @@ registerAuditEvent('DELETE', '/api/shipments/', '/costs/', AuditEvent.SHIPMENT_C
 
 const router = Router();
 const WRITE = [...SHIPMENT_WRITE_ROLES] as [Role, ...Role[]];
-// Spec §7 — kế toán sửa được dòng chi phí đã có (không tạo/xóa, không sửa lô).
+// NEPO-89 — chi phí/doanh thu lô cho WRITE + Kế toán; service chặn FORWARDER chạm Thu khách.
 const COST_EDIT = [...SHIPMENT_COST_EDIT_ROLES] as [Role, ...Role[]];
 
 // Chứng từ uploads accept PDFs + images (B/L, C/O scans are usually PDFs).
@@ -135,19 +135,20 @@ router.get('/:id/documents/:docId/file', asyncHandler(async (req: Request, res: 
   res.send(buffer);
 }));
 
-router.post('/:id/costs', requireRoles(...WRITE), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:id/costs', requireRoles(...COST_EDIT), asyncHandler(async (req: Request, res: Response) => {
   const data = shipmentCostSchema.parse(req.body);
-  const cost = await shipmentService.addShipmentCost(Number(req.params.id), data, getUser(req).userId);
+  const user = getUser(req);
+  const cost = await shipmentService.addShipmentCost(Number(req.params.id), data, user.userId, user.role);
   res.status(201).json(cost);
 }));
 
 router.put('/:id/costs/:costId', requireRoles(...COST_EDIT), asyncHandler(async (req: Request, res: Response) => {
   const data = updateShipmentCostSchema.parse(req.body);
-  res.json(await shipmentService.updateShipmentCost(Number(req.params.id), Number(req.params.costId), data));
+  res.json(await shipmentService.updateShipmentCost(Number(req.params.id), Number(req.params.costId), data, getUser(req).role));
 }));
 
-router.delete('/:id/costs/:costId', requireRoles(...WRITE), asyncHandler(async (req: Request, res: Response) => {
-  const deleted = await shipmentService.deleteShipmentCost(Number(req.params.id), Number(req.params.costId));
+router.delete('/:id/costs/:costId', requireRoles(...COST_EDIT), asyncHandler(async (req: Request, res: Response) => {
+  const deleted = await shipmentService.deleteShipmentCost(Number(req.params.id), Number(req.params.costId), getUser(req).role);
   res.locals.auditEntityKey = deleted.description;
   res.json({ ok: true });
 }));

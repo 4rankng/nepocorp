@@ -102,7 +102,12 @@ export function draftChanged(trip: TripDetail, draft?: TripQuickEditDraft): bool
     || draft.revenue !== original.revenue;
 }
 
-export function figuresPayloadFromDraft(trip: TripDetail, draft: TripQuickEditDraft): UpdateTripFiguresRequest {
+export function figuresPayloadFromDraft(
+  trip: TripDetail,
+  draft: TripQuickEditDraft,
+  options?: { canEditRevenue?: boolean },
+): UpdateTripFiguresRequest {
+  const canEditRevenue = options?.canEditRevenue ?? true;
   const original = quickDraftFromTrip(trip);
   const fuelLiters = parseLitersDraft(draft.fuelLiters);
   const roadAllowance = moneyInputToNumber(draft.roadAllowance);
@@ -140,8 +145,12 @@ export function figuresPayloadFromDraft(trip: TripDetail, draft: TripQuickEditDr
     hasReturnCargo: trip.hasReturnCargo ?? false,
     roadAllowanceOverride: roadAllowanceChanged ? (roadAllowance ?? null) : (trip.roadAllowanceOverride != null ? Number(trip.roadAllowanceOverride) : null),
     driverSalary: driverSalary ?? 0,
-    revenue: revenue ?? 0,
-    customerCommission: Number(trip.customerCommission ?? 0),
+    ...(canEditRevenue
+      ? {
+          revenue: revenue ?? 0,
+          customerCommission: Number(trip.customerCommission ?? 0),
+        }
+      : {}),
     tripWageDays: trip.tripWageDays ?? undefined,
     twoPointDeliveryBonus: Number(trip.twoPointDeliveryBonus ?? 0),
     vehicleShiftAllowance: Number(trip.vehicleShiftAllowance ?? 0),

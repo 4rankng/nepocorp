@@ -13,7 +13,7 @@ import { AncillaryEmptyState, AncillaryMobileTotals, AncillaryTableTotals, type 
 import { EMPTY_FORM, feeTypeLabel, resolveMarkupConfig, suggestedSellFor } from './ancillary-fees-card-utils';
 import { AncillaryFeeModal, type AncillaryFeeFormState } from './AncillaryFeeModal';
 
-export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = false }: AncillaryFeesCardProps) {
+export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = false, canEditRevenue = true }: AncillaryFeesCardProps) {
   const queryClient = useQueryClient();
   const { data: catalogData } = useCatalogs();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -47,7 +47,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
       return {
         ...f,
         expenseType: newType as AncillaryExpenseType,
-        sellAmount: suggestedSellFor(buyNum, hasMarkup),
+        sellAmount: canEditRevenue ? suggestedSellFor(buyNum, hasMarkup) : f.sellAmount,
       };
     });
   };
@@ -57,6 +57,9 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
     const hasMarkup = resolveMarkupConfig(catalogData?.forwarderExpenseTypes, form.expenseType);
 
     setForm(f => {
+      if (!canEditRevenue) {
+        return { ...f, buyAmount: val };
+      }
       const buyNum = Number(val);
       const oldBuyNum = Number(f.buyAmount);
       const oldPrefill = suggestedSellFor(oldBuyNum, hasMarkup);
@@ -124,10 +127,9 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
     }
     setSubmitting(true);
     try {
-      const payload = {
+      const basePayload = {
         expenseType: form.expenseType,
         buyAmount: Number(form.buyAmount),
-        sellAmount: form.sellAmount ? Number(form.sellAmount) : 0,
         settlementMethod: form.settlementMethod,
         supplierId: form.supplierId ? Number(form.supplierId) : undefined,
         forwarderId: form.forwarderId ? Number(form.forwarderId) : undefined,
@@ -139,11 +141,16 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
       };
 
       if (editingId) {
-        await tripClient.updateTripExpense(tripId, editingId, payload);
+        await tripClient.updateTripExpense(tripId, editingId, {
+          ...basePayload,
+          ...(canEditRevenue ? { sellAmount: form.sellAmount ? Number(form.sellAmount) : 0 } : {}),
+        });
       } else {
-        await tripClient.createTripExpense(tripId, payload);
+        await tripClient.createTripExpense(tripId, {
+          ...basePayload,
+          sellAmount: canEditRevenue && form.sellAmount ? Number(form.sellAmount) : 0,
+        });
       }
-      
       await queryClient.invalidateQueries({ queryKey: qk.tripForm.tripExpenses(tripId) });
       setForm(EMPTY_FORM);
       setEditingId(null);
@@ -557,6 +564,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
               isEditing={editingId !== null}
               form={form}
               hasMarkup={hasMarkup}
+              canEditRevenue={canEditRevenue}
               submitting={submitting}
               formError={formError}
               catalogTypes={catalogData?.forwarderExpenseTypes}

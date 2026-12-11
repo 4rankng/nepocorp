@@ -73,7 +73,7 @@ export function ForwarderExpenseForm({
             </FormGroup>
 
             <FormGroup
-              label="Giá mua vào (VNĐ) *"
+              label="Giá mua vào (₫) *"
             >
               <input
                 className={`input${errors.buyAmount ? ' input--error' : ''}`}
@@ -91,22 +91,20 @@ export function ForwarderExpenseForm({
             </FormGroup>
 
             <FormGroup
-              label="Giá bán ra (VNĐ)"
+              label="Giá bán ra (₫)"
             >
               <input
                 className="input"
-                type="number"
-                value={form.sellAmount}
-                onChange={e => setForm(f => ({ ...f, sellAmount: e.target.value }))}
-                placeholder="0"
-                min="0"
-                readOnly={!FORWARDER_EXPENSE_TYPE_DEFAULTS[form.expenseType]?.defaultMarkup}
-                style={
-                  !FORWARDER_EXPENSE_TYPE_DEFAULTS[form.expenseType]?.defaultMarkup
-                    ? { background: 'var(--bg-3)', color: 'var(--fg-3)' }
-                    : undefined
-                }
+                type="text"
+                value={editing && Number(form.sellAmount) > 0 ? Number(form.sellAmount).toLocaleString('vi-VN') : ''}
+                placeholder="Chỉ Kế toán nhập"
+                readOnly
+                disabled
+                style={{ background: 'var(--bg-3)', color: 'var(--fg-3)' }}
               />
+              <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.35, color: 'var(--fg-3)', display: 'block', marginTop: 2 }}>
+                Chỉ Kế toán nhập/sửa doanh thu báo khách.
+              </span>
             </FormGroup>
 
             <FormGroup label="Hình thức chi">

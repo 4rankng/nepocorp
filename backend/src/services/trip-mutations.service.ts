@@ -4,7 +4,7 @@
 import { db } from '../db';
 import * as s from '../db/schema';
 import { eq, and, isNull, or, sql, desc, lte, ne, inArray } from 'drizzle-orm';
-import { TripStatus, FuelMode, Role, TxnType } from '@tingting/shared';
+import { TripStatus, FuelMode, Role, TxnType, canEditTripRevenue } from '@tingting/shared';
 import type { TripFuelAllocationInput, TripLegInput } from '@tingting/shared';
 import { resolveTripDriverSalary, computeTripTotals, type ComputeTripTotalsOutput } from '@tingting/shared';
 import { ApiError } from '../errors';
@@ -646,6 +646,24 @@ export async function updateTripFigures(
     const customerChanged = data.customerId !== undefined && data.customerId !== trip.customerId;
     if (customerChanged && data.userRole !== Role.ADMIN && data.userRole !== Role.MANAGER) {
       throw new ApiError(403, 'Chỉ Quản lý hoặc Quản trị viên mới có quyền đổi khách hàng của lệnh vận chuyển');
+    }
+
+    if (data.userRole && !canEditTripRevenue(data.userRole)) {
+      const revenueEmptyChanged =
+        data.revenueEmptyReturn !== undefined
+        && data.revenueEmptyReturn !== Number(trip.revenueEmptyReturn || 0);
+      const revenueCombineChanged =
+        data.revenueCombine !== undefined
+        && data.revenueCombine !== Number(trip.revenueCombine || 0);
+      const revenueTotalChanged =
+        data.revenue !== undefined
+        && data.revenue !== Number(trip.revenue || 0);
+      const commissionChanged =
+        data.customerCommission !== undefined
+        && data.customerCommission !== Number(trip.customerCommission || 0);
+      if (revenueEmptyChanged || revenueCombineChanged || revenueTotalChanged || commissionChanged) {
+        throw new ApiError(403, 'Chỉ Kế toán, Quản lý hoặc Quản trị viên mới có quyền nhập hoặc sửa doanh thu chuyến đi');
+      }
     }
 
     if (customerChanged) {

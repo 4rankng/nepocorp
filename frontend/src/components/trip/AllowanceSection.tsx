@@ -1,10 +1,13 @@
 import React from "react";
-import { computeDriverRoadAllowance, computeRoadAllowance, computeTripDriverSalary } from "@tingting/shared";
+import { canEditTripRevenue, computeDriverRoadAllowance, computeRoadAllowance, computeTripDriverSalary } from "@tingting/shared";
+import { useAuth } from "../../hooks/useAuth";
 import { useTripFormContext } from "../../hooks/useTripFormContext";
 import { InputWithPrefix } from "./InputWithPrefix";
 import "./AllowanceSection.css";
 
 export function AllowanceSection() {
+  const auth = useAuth();
+  const canEditRevenue = auth?.user ? canEditTripRevenue(auth.user.role) : true;
   const form = useTripFormContext();
   const {
     tollsDiscount, setTollsDiscount,
@@ -203,7 +206,11 @@ export function AllowanceSection() {
               prefix="₫"
               mono
               type="money"
+              disabled={!canEditRevenue}
             />
+            {!canEditRevenue && (
+              <div className="as-helper">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+            )}
             {suggestedPrice !== null && (
               <div className="as-helper">
                 Giá gợi ý từ bảng giá: {Number(suggestedPrice).toLocaleString("vi-VN")} ₫{Number(containerCount) > 1 ? ` × ${containerCount} cont = ${(suggestedPrice * Number(containerCount)).toLocaleString("vi-VN")} ₫` : ''}
@@ -225,6 +232,7 @@ export function AllowanceSection() {
             prefix="₫"
             mono
             type="money"
+            disabled={!canEditRevenue}
           />
         </div>
       </div>
@@ -239,6 +247,7 @@ export function AllowanceSection() {
             prefix="₫"
             mono
             type="money"
+            disabled={!canEditRevenue}
           />
         </div>
         <div className="field">

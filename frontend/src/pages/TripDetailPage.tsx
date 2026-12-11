@@ -10,8 +10,8 @@ import { Money } from '../components/shared/Money';
 import { usePageAnimations } from '../hooks/animations';
 import { useBackShortcut } from '../hooks/useBackShortcut';
 import { useMonth } from '../hooks/useMonth';
-import { TripStatus } from '@tingting/shared';
-
+import { useAuth } from '../hooks/useAuth';
+import { canEditTripRevenue, TripStatus } from '@tingting/shared';
 // Feature: logic (.ts) + UI (.tsx)
 import { createTripEditReturnState, readTripListReturnState } from '../features/trips';
 import { useTripDetailPage, fuelSupplierCompletionWarning } from '../features/trip-detail';
@@ -28,6 +28,8 @@ export default function TripDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { setMonthYear } = useMonth();
+  const { user } = useAuth();
+  const canEditRevenue = canEditTripRevenue(user?.role);
   const page = useTripDetailPage(id);
   const { rootRef } = usePageAnimations({ ready: !page.loading });
   // Only poll live GPS when this trip is actually in transit — a completed /
@@ -151,7 +153,7 @@ export default function TripDetailPage() {
           )}
 
           <div className="anim d3 tdp-card tdp-m2">
-            <ServiceCostsCard tripId={trip.id} readOnly={permissions.readOnly} />
+            <ServiceCostsCard tripId={trip.id} readOnly={permissions.readOnly} canEditRevenue={canEditRevenue} />
           </div>
 
           <div className="anim d3 tdp-card tdp-m3">

@@ -123,3 +123,15 @@ describe('quick edit figures payload without route legs (kanban 20260921_3)', ()
     expect(payload.legs).toEqual([{ sequence: 1, origin: 'Hải Phòng', destination: 'Bắc Ninh', km: 120, loadingType: 'HANG' }]);
   });
 });
+
+describe('quick edit revenue omission for non-financial roles', () => {
+  it('omits revenue and customerCommission when canEditRevenue is false', () => {
+    const t = trip({ revenue: '4500000', customerCommission: '100000' });
+    const draft = { ...quickDraftFromTrip(t), roadAllowance: '2600000' };
+    const payload = figuresPayloadFromDraft(t, draft, { canEditRevenue: false });
+
+    expect('revenue' in payload).toBe(false);
+    expect('customerCommission' in payload).toBe(false);
+    expect(payload.roadAllowanceOverride).toBe(2_600_000);
+  });
+});

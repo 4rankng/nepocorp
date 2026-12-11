@@ -17,6 +17,7 @@ export {
   CarrierType, SettlementMethod, ApprovalStatus, DebitNoteMode,
   // NEPO-61/63 — lô write-role gate + dashboard cutoff window
   SHIPMENT_WRITE_ROLES, SHIPMENT_CUTOFF_WARN_DAYS, SHIPMENT_COST_EDIT_ROLES,
+  SHIPMENT_REVENUE_WRITE_ROLES, canWriteShipmentCostDirection, allowedShipmentCostDirections,
   TruckCapRole,
   // NEPO-62 — lot costs
   TripFlowType, FeeGroup, LotFeeStatus, TruckTransferCostKey, ShipmentDocType,
@@ -25,13 +26,13 @@ export {
   TRUCK_TRANSFER_COST_ROWS, SHIPMENT_DOC_TYPE_LABELS,
   CARRIER_TYPE_LABELS, SETTLEMENT_METHOD_LABELS, APPROVAL_STATUS_LABELS,
   TRUCK_CAP_ROLE_LABELS,
-  FINANCIAL_ROLES, isFinancialRole,
+  FINANCIAL_ROLES, isFinancialRole, canEditTripRevenue,
   LedgerColumnGroup, LEDGER_GROUP_ROLES,
   TIRES, TYRE_BOARD, VEHICLE_SCHEDULES,
   APP_VERSION,
 } from './constants';
 
-export type { PushAudience, TireStatus } from './constants';
+export type { PushAudience, TireStatus, ShipmentCostDirection } from './constants';
 
 export type {
   User, UserPublic, Driver, Customer, Truck, Trailer, Route, CargoType,

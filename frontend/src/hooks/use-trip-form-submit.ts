@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FuelMode, TripStatus } from '@tingting/shared';
+import { canEditTripRevenue, FuelMode, TripStatus } from '@tingting/shared';
 import type { TripDetail } from '@tingting/shared';
+import { useAuth } from './useAuth';
 import { api, ApiError } from '../lib/api';
 import { tripClient } from '../api/tripClient';
 import { qk } from '../api/keys';
@@ -34,6 +35,8 @@ export async function saveTripFiguresOnce<T>(
 }
 
 export function useTripFormSubmit({ state: s, isEditMode, existingTrip, legs, hasOptionalData, photoUrls, flushPendingContainerPhotos }: Params) {
+const auth = useAuth();
+const canEditRevenue = auth?.user ? canEditTripRevenue(auth.user.role) : true;
 const queryClient = useQueryClient();
 const { toast: showToast } = useToast();
 const createdTrip = useRef<{ id: number; plan: string } | null>(null);
@@ -306,15 +309,20 @@ const handleSubmit = useCallback(
           // server-side from the splits. Send splits as `undefined` when
           // untouched (NOT 0) so resolveRevenue preserves stored revenue, and
           // omit the derived `revenue` copy — sending it would zero stored
-          // revenue whenever both splits are blank. feedback202606 A3 §9.
-          revenueEmptyReturn: moneyOrUndefined(s.revenueEmptyReturn),
-          revenueCombine: moneyOrUndefined(s.revenueCombine),
+          // revenue whenever both splits are blank. Non-financial roles omit
+          // revenue/commission fields so ops cost edits preserve revenue.
+          ...(canEditRevenue
+            ? {
+                revenueEmptyReturn: moneyOrUndefined(s.revenueEmptyReturn),
+                revenueCombine: moneyOrUndefined(s.revenueCombine),
+                customerCommission: moneyOrZero(s.customerCommission),
+              }
+            : {}),
           notes: s.notes.trim() || undefined,
           roadAllowanceOverride: moneyOrNull(s.roadAllowanceOverride),
           fuelActualUnitPrice: moneyOrNull(s.fuelActualUnitPrice),
           fuelSupplierId: primaryFuelSupplierId,
           fuelAllocations,
-          customerCommission: moneyOrZero(s.customerCommission),
           tripWageDays: s.tripWageDays ? Number(s.tripWageDays) : undefined,
           carrierType: s.carrierType,
           externalCarrierId: s.carrierType === 'EXTERNAL' ? (s.externalCarrierId ?? null) : null,
@@ -447,18 +455,19 @@ const handleSubmit = useCallback(
           twoPointDeliveryBonus: moneyOrZero(s.twoPointDeliveryBonus),
           vehicleShiftAllowance: moneyOrZero(s.vehicleShiftAllowance),
           // Revenue is split-based; `revenue` is derived and recomputed
-          // server-side from the splits. Send splits as `undefined` when
-          // untouched (NOT 0) so resolveRevenue preserves stored revenue, and
-          // omit the derived `revenue` copy — sending it would zero stored
-          // revenue whenever both splits are blank. feedback202606 A3 §9.
-          revenueEmptyReturn: moneyOrUndefined(s.revenueEmptyReturn),
-          revenueCombine: moneyOrUndefined(s.revenueCombine),
+          // server-side from the splits. Non-financial roles omit revenue.
+          ...(canEditRevenue
+            ? {
+                revenueEmptyReturn: moneyOrUndefined(s.revenueEmptyReturn),
+                revenueCombine: moneyOrUndefined(s.revenueCombine),
+                customerCommission: moneyOrZero(s.customerCommission),
+              }
+            : {}),
           notes: s.notes.trim() || undefined,
           photoUrls,
           fuelActualUnitPrice: moneyOrNull(s.fuelActualUnitPrice),
           fuelSupplierId: primaryFuelSupplierId,
           fuelAllocations,
-          customerCommission: moneyOrZero(s.customerCommission),
           tripWageDays: s.tripWageDays ? Number(s.tripWageDays) : undefined,
         };
         await api.put(`/trips/${trip.id}/pre-departure`, preDeparturePayload);
@@ -517,6 +526,7 @@ const handleSubmit = useCallback(
     flushPendingContainerPhotos,
     s.carrierType, s.vatRate, s.externalCarrierId, s.externalFreightCost,
     s.externalPlateNumber, s.externalDriverName, s.externalDriverPhone,
+    canEditRevenue,
     queryClient,
   ],
 );

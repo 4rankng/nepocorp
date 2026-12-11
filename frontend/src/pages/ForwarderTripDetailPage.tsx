@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Truck, Calendar, MapPin, Package, Plus, CheckCircle2, RotateCcw, User, Info } from 'lucide-react';
 import { formatDatePadded } from '../lib/format';
 import { api } from '../lib/api';
-import { ExpenseEntryStatus, FORWARDER_EXPENSE_TYPE_DEFAULTS } from '@tingting/shared';
+import { ExpenseEntryStatus } from '@tingting/shared';
 import { TRIP_STATUS_LABELS, type TripStatus } from '@tingting/shared';
 import { StatusPill } from '../components/UI';
 import { useConfirm } from '../components/useConfirm';
@@ -168,23 +168,17 @@ export default function ForwarderTripDetailPage() {
   };
 
   const handleExpenseTypeChange = (newType: string) => {
-    const hasMarkup = FORWARDER_EXPENSE_TYPE_DEFAULTS[newType]?.defaultMarkup ?? false;
     setExpenseForm(f => ({
       ...f,
       expenseType: newType,
-      // For at-cost types, keep sell in sync; for markup types, clear it for manual entry
-      sellAmount: hasMarkup ? '' : f.buyAmount,
     }));
     setExpenseErrors({});
   };
 
   const handleBuyAmountChange = (val: string) => {
-    const hasMarkup = FORWARDER_EXPENSE_TYPE_DEFAULTS[expenseForm.expenseType]?.defaultMarkup ?? false;
     setExpenseForm(f => ({
       ...f,
       buyAmount: val,
-      // Auto-sync sell for at-cost types
-      sellAmount: hasMarkup ? f.sellAmount : val,
     }));
     if (expenseErrors.buyAmount) setExpenseErrors(e => ({ ...e, buyAmount: undefined }));
   };
@@ -202,13 +196,11 @@ export default function ForwarderTripDetailPage() {
     }
     if (Object.keys(errors).length > 0) { setExpenseErrors(errors); return; }
 
-    const sellAmount = parseFloat(expenseForm.sellAmount) || 0;
     const supplierIdNum = expenseForm.supplierId ? parseInt(expenseForm.supplierId, 10) : undefined;
     const payload = {
         tripId,
         expenseType: expenseForm.expenseType,
         buyAmount,
-        sellAmount: sellAmount >= 0 ? sellAmount : 0,
         settlementMethod: expenseForm.settlementMethod,
         supplierId: supplierIdNum,
         invoiceNumber: expenseForm.invoiceNumber.trim() || undefined,

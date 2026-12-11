@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { TripStatus, NotificationType, Role, LedgerColumnGroup, createTripSchema, reassignTripSchema, updateTripFiguresSchema, bulkUpdateTripFiguresSchema, createAdjustmentSchema, tripContainerBatchSchema, tripExpenseSchema, tripExpensePatchSchema, upsertTripInstructionsSchema, ledgerQuerySchema, updateTripPlanSchema, updateLedgerMoneySchema, createLedgerDraftSchema, linkTripShipmentSchema } from '@tingting/shared';
+import { TripStatus, NotificationType, Role, LedgerColumnGroup, canEditTripRevenue, createTripSchema, reassignTripSchema, updateTripFiguresSchema, bulkUpdateTripFiguresSchema, createAdjustmentSchema, tripContainerBatchSchema, tripExpenseSchema, tripExpensePatchSchema, upsertTripInstructionsSchema, ledgerQuerySchema, updateTripPlanSchema, updateLedgerMoneySchema, createLedgerDraftSchema, linkTripShipmentSchema } from '@tingting/shared';
 import * as tripService from '../services/trip.service';
 import * as gpsService from '../services/gps.service';
 import { captureTripGpsTrack, deriveRoutesForStoredTrip } from '../services/gps/capture.service';
@@ -8,6 +8,7 @@ import { listTripContainers, batchUpsertTripContainers, createTripExpense, updat
 import { processExpenseApproval } from '../services/approval.service';
 import { requireRoles } from '../middleware/casbin';
 import { getUser } from '../middleware/auth';
+import { ApiError } from '../errors';
 import { getDriverByUserId } from '../services/driver.service';
 import { db } from '../db';
 import * as dbSchema from '../db/schema';
@@ -582,11 +583,16 @@ router.get('/:id/expenses', asyncHandler(async (req: Request, res: Response) => 
   res.json({ items });
 }));
 
-// POST /api/trips/:id/expenses — accountant/manager creates expense (auto-APPROVED)
+// POST /api/trips/:id/expenses — tạo chi phí đi kèm (auto-APPROVED). Ops chỉ nhập
+// giá gốc; giá báo khách (sellAmount) chỉ Kế toán/Quản lý/Quản trị viên được nhập.
 router.post('/:id/expenses', asyncHandler(async (req: Request, res: Response) => {
   const tripId = parseInt(req.params.id as string, 10);
   const parsed = tripExpenseSchema.safeParse({ ...req.body, tripId });
   if (!parsed.success) throwValidation(parsed.error);
+  const user = getUser(req);
+  if (!canEditTripRevenue(user.role) && parsed.data.sellAmount > 0) {
+    throw new ApiError(403, 'Chỉ Kế toán, Quản lý hoặc Quản trị viên mới có quyền nhập giá báo khách (doanh thu)');
+  }
   const item = await db.transaction(async (tx) =>
     createTripExpense(tx, {
       tripId,
@@ -615,13 +621,24 @@ router.put('/:id/expenses/:eid', asyncHandler(async (req: Request, res: Response
   const eid = parseInt(req.params.eid as string, 10);
   const parsed = tripExpensePatchSchema.safeParse(req.body);
   if (!parsed.success) throwValidation(parsed.error);
+  const user = getUser(req);
   // Snapshot before the update so the audit trail records old → new values.
   const before = await getTripExpenseAuditInfo(eid);
+  if (
+    !canEditTripRevenue(user.role)
+    && parsed.data.sellAmount !== undefined
+    && before
+    && Number(parsed.data.sellAmount) !== Number(before.sellAmount)
+  ) {
+    throw new ApiError(403, 'Chỉ Kế toán, Quản lý hoặc Quản trị viên mới có quyền sửa giá báo khách (doanh thu)');
+  }
   const item = await db.transaction(async (tx) =>
     updateTripExpense(tx, eid, {
       expenseType: parsed.data.expenseType,
       buyAmount: parsed.data.buyAmount !== undefined ? String(parsed.data.buyAmount) : undefined,
-      sellAmount: parsed.data.sellAmount !== undefined ? String(parsed.data.sellAmount) : undefined,
+      sellAmount: canEditTripRevenue(user.role) && parsed.data.sellAmount !== undefined
+        ? String(parsed.data.sellAmount)
+        : undefined,
       settlementMethod: parsed.data.settlementMethod,
       // Only include nullable fields when explicitly provided (undefined = don't touch)
       ...(parsed.data.supplierId !== undefined ? { supplierId: parsed.data.supplierId ?? null } : {}),

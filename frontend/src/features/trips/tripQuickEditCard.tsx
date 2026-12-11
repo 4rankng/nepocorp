@@ -64,6 +64,7 @@ export function TripQuickEditMobileCard({
   draft,
   selected,
   editable,
+  canEditRevenue = true,
   error,
   style,
   onToggleSelect,
@@ -73,6 +74,7 @@ export function TripQuickEditMobileCard({
   draft: TripQuickEditDraft;
   selected: boolean;
   editable: boolean;
+  canEditRevenue?: boolean;
   error?: string;
   style: CSSProperties;
   onToggleSelect: (tripId: number) => void;
@@ -107,21 +109,24 @@ export function TripQuickEditMobileCard({
       <div className="trip-mcard__route">{routeLabel}</div>
 
       <div className="quick-card-grid">
-        {QUICK_EDIT_FIELDS.map((field) => (
-          <label key={field.key} className="quick-card-field">
-            <span>{field.label}</span>
-            <div className="quick-edit-cell">
-              <input
-                className="quick-money-input"
-                inputMode="decimal"
-                value={draft[field.key]}
-                disabled={!editable}
-                onChange={(event) => onDraftChange(trip.id, field.key, event.target.value)}
-              />
-              {field.unit && <span className="quick-unit">{field.unit}</span>}
-            </div>
-          </label>
-        ))}
+        {QUICK_EDIT_FIELDS.map((field) => {
+          const fieldEditable = editable && (field.key !== 'revenue' || canEditRevenue);
+          return (
+            <label key={field.key} className="quick-card-field">
+              <span>{field.label}</span>
+              <div className="quick-edit-cell">
+                <input
+                  className="quick-money-input"
+                  inputMode="decimal"
+                  value={draft[field.key]}
+                  disabled={!fieldEditable}
+                  onChange={(event) => onDraftChange(trip.id, field.key, event.target.value)}
+                />
+                {field.unit && <span className="quick-unit">{field.unit}</span>}
+              </div>
+            </label>
+          );
+        })}
       </div>
 
       <QuickEditTripSummary trip={trip} />

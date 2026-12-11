@@ -4,6 +4,7 @@
  * directly (profit strip, write-role gate, cut-off urgency).
  */
 import {
+  Role,
   SHIPMENT_CUTOFF_WARN_DAYS,
   SHIPMENT_COST_EDIT_ROLES,
   SHIPMENT_WRITE_ROLES,
@@ -12,8 +13,7 @@ import {
   TripFlowType,
   TripStatus,
 } from '@tingting/shared';
-import type { Role, Shipment, ShipmentProfitSummary } from '@tingting/shared';
-
+import type { Shipment, ShipmentProfitSummary } from '@tingting/shared';
 /* ─── Permissions (UI mirror of policy.csv + requireRoles) ────────────────── */
 
 /** Lô create/edit + chứng từ + chi phí — same roles the backend requires. */
@@ -21,11 +21,11 @@ export function canWriteShipments(role: Role | null | undefined): boolean {
   return role != null && (SHIPMENT_WRITE_ROLES as readonly Role[]).includes(role);
 }
 
-/** Spec §7 — kế toán sửa được dòng chi phí đã có (không tạo/xóa). The edit
- *  affordance shows for these roles; Thêm dòng/Xóa stay canWriteShipments. */
+/** Vai được chạm bảng chi phí lô (tạo/sửa/xóa, phân tách theo chiều Thu khách / Trả NCC). */
 export function canEditShipmentCosts(role: Role | null | undefined): boolean {
   return role != null && (SHIPMENT_COST_EDIT_ROLES as readonly Role[]).includes(role);
 }
+
 
 /** Báo nợ đã phát hành chỉ ADMIN được sửa/xóa (backend 403 với vai khác). */
 export function canManageBillingDocuments(role: Role | null | undefined): boolean {

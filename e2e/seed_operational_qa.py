@@ -235,11 +235,16 @@ def seed(args):
             figures['fuelSupplierId'] = manifest['suppliers'][i % 2]['id']
         trip = write(f"/trips/{trip['id']}/pre-departure", figures, 'PUT')
         if 22 <= i < 28:
+            # Giao nhận chỉ nhập chi phí; giá báo khách (sellAmount) thuộc kế
+            # toán — admin đặt giúp sau khi Ops lưu khoản chi (API trả 403 nếu
+            # Giao nhận tự gửi sellAmount).
             fee = write('/forwarder/me/expenses', {'tripId': trip['id'], 'expenseType': 'LIFTING',
-                'buyAmount': 250000 + (i - 22) * 50000, 'sellAmount': 350000 + (i - 22) * 50000,
+                'buyAmount': 250000 + (i - 22) * 50000,
                 'settlementMethod': 'FORWARDER_ADVANCE', 'supplierId': manifest['suppliers'][4]['id'],
                 'invoiceNumber': REFERENCE + f'GN-{i:03d}', 'invoiceDate': day.isoformat(),
                 'note': MARKER + 'Nâng hạ container; chứng từ giả lập.'}, role='giaonhan')
+            fee = write(f"/trips/{trip['id']}/expenses/{fee['id']}",
+                        {'sellAmount': 350000 + (i - 22) * 50000}, 'PUT')
             manifest['tripExpenses'].append(fee)
         if status == 'CANCELED':
             trip = write(f"/trips/{trip['id']}/cancel", {})

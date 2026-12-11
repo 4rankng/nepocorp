@@ -16,6 +16,7 @@ export interface AncillaryFeeModalProps {
   isEditing: boolean;
   form: AncillaryFeeFormState;
   hasMarkup: boolean;
+  canEditRevenue?: boolean;
   submitting: boolean;
   formError: string;
   catalogTypes: CatalogData['forwarderExpenseTypes'] | undefined;
@@ -31,6 +32,7 @@ export function AncillaryFeeModal({
   isEditing,
   form,
   hasMarkup,
+  canEditRevenue = true,
   submitting,
   formError,
   catalogTypes,
@@ -41,10 +43,12 @@ export function AncillaryFeeModal({
   onFieldChange,
 }: AncillaryFeeModalProps) {
   const buyNum = Number(form.buyAmount) || 0;
-  const effectiveSell = hasMarkup ? (Number(form.sellAmount) || 0) : buyNum;
+  const canEditSell = canEditRevenue && hasMarkup;
+  const effectiveSell = !canEditRevenue
+    ? (Number(form.sellAmount) || 0)
+    : (hasMarkup ? (Number(form.sellAmount) || 0) : buyNum);
   const margin = effectiveSell - buyNum;
   const marginPct = buyNum > 0 ? Math.round((margin / buyNum) * 100) : 0;
-
   const isBuyInvalid = Boolean(formError) && (!form.buyAmount || buyNum <= 0);
   const isDeclarationInvalid = Boolean(formError) && form.expenseType === 'CUSTOMS' && !form.declarationNumber.trim();
 
@@ -146,11 +150,13 @@ export function AncillaryFeeModal({
                 <label htmlFor="ancillary-sell-amount" className="ancillary-modal__label">
                   Báo khách
                 </label>
-                {!hasMarkup && (
+                {!canEditRevenue ? (
+                  <span className="ancillary-modal__hint">Chỉ Kế toán nhập/sửa</span>
+                ) : !hasMarkup ? (
                   <span className="ancillary-modal__hint">= Số tiền gốc</span>
-                )}
+                ) : null}
               </div>
-              {hasMarkup ? (
+              {canEditSell ? (
                 <InputWithPrefix
                   id="ancillary-sell-amount"
                   value={form.sellAmount}
@@ -166,7 +172,11 @@ export function AncillaryFeeModal({
                     id="ancillary-sell-amount"
                     className="input mono ancillary-modal__readonly-input"
                     type="text"
-                    value={form.buyAmount ? Number(form.buyAmount).toLocaleString('vi-VN') : '0'}
+                    value={
+                      !canEditRevenue
+                        ? (form.sellAmount ? Number(form.sellAmount).toLocaleString('vi-VN') : '0')
+                        : (form.buyAmount ? Number(form.buyAmount).toLocaleString('vi-VN') : '0')
+                    }
                     readOnly
                     disabled
                   />

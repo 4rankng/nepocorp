@@ -56,6 +56,13 @@ export function isFinancialRole(role: Role | string | undefined): boolean {
   return !!role && (FINANCIAL_ROLES as readonly string[]).includes(role);
 }
 
+/** Roles allowed to enter/edit customer-facing revenue (trip freight revenue,
+ *  customer commission, and ancillary sellAmount). Ops roles (DISPATCHER,
+ *  FORWARDER) enter costs only while still viewing revenue. */
+export function canEditTripRevenue(role: Role | string | null | undefined): boolean {
+  return isFinancialRole(role ?? undefined);
+}
+
 /**
  * Sổ cái (/ledger) column groups — the "per hạng mục" permission model that
  * mirrors how the company shares the master Google Sheet with scoped sections.
@@ -538,9 +545,40 @@ export const SHIPMENT_CUTOFF_WARN_DAYS = 3;
  *  Xóa lô không có endpoint. Đọc rộng hơn qua policy.csv (shipments read). */
 export const SHIPMENT_WRITE_ROLES: readonly Role[] = [Role.ADMIN, Role.MANAGER, Role.FORWARDER] as const;
 
-/** Vai được sửa dòng chi phí lô đã có (PUT /costs/:costId): WRITE + Kế toán
- *  ("sửa chi phí" theo spec §7). Tạo/xóa chi phí vẫn chỉ WRITE; sửa lô hàng
- *  (PUT /:id) vẫn chỉ WRITE — kế toán chỉ chạm được dòng phí. */
+/** Vai được tạo/sửa/xóa dòng chi phí lô (POST/PUT/DELETE /costs): WRITE + Kế toán.
+ *  Phân tách theo chiều: Giao nhận (FORWARDER) chỉ chạm dòng Trả NCC (SUPPLIER);
+ *  Kế toán, Quản lý và Quản trị viên tạo/sửa/xóa được cả Thu khách và Trả NCC.
+ *  Lô hàng (POST/PUT /:id) và chứng từ vẫn chỉ SHIPMENT_WRITE_ROLES. */
 export const SHIPMENT_COST_EDIT_ROLES: readonly Role[] = [...SHIPMENT_WRITE_ROLES, Role.ACCOUNTANT] as const;
+
+export type ShipmentCostDirection = 'CUSTOMER' | 'SUPPLIER';
+
+/** Roles allowed to create/edit/delete CUSTOMER ('Thu khách' = doanh thu báo KH)
+ *  cost lines on a shipment. Ops (FORWARDER) is strictly read-only on revenue lines. */
+export const SHIPMENT_REVENUE_WRITE_ROLES: readonly Role[] = [
+  Role.ADMIN,
+  Role.MANAGER,
+  Role.ACCOUNTANT,
+] as const;
+
+export function canWriteShipmentCostDirection(
+  role: Role | string | null | undefined,
+  direction: ShipmentCostDirection,
+): boolean {
+  if (!role) return false;
+  if (direction === 'CUSTOMER') {
+    return (SHIPMENT_REVENUE_WRITE_ROLES as readonly string[]).includes(role);
+  }
+  return (SHIPMENT_COST_EDIT_ROLES as readonly string[]).includes(role);
+}
+
+export function allowedShipmentCostDirections(
+  role: Role | string | null | undefined,
+): ShipmentCostDirection[] {
+  const allowed: ShipmentCostDirection[] = [];
+  if (canWriteShipmentCostDirection(role, 'CUSTOMER')) allowed.push('CUSTOMER');
+  if (canWriteShipmentCostDirection(role, 'SUPPLIER')) allowed.push('SUPPLIER');
+  return allowed;
+}
 
 export * from './api-paths';

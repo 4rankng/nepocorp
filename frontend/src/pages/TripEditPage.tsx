@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import { ApiError } from '../lib/api';
-import { Role, TripStatus, TRIP_STATUS_LABELS } from '@tingting/shared';
+import { canEditTripRevenue, Role, TripStatus, TRIP_STATUS_LABELS } from '@tingting/shared';
 import { useConfirm } from '../components/useConfirm';
 import { Spinner } from '../components/shared/Spinner';
 import { useTripDetail, useLinkTripShipment } from '../hooks/useQueries';
@@ -91,6 +91,7 @@ export default function TripEditPage() {
     [editOptions.routes],
   );
   const canChangeCustomer = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
+  const canEditRevenue = canEditTripRevenue(user?.role);
   const { error, submitting, uploading, handleSubmit, routeId, setRouteId, notes, setNotes, departureDate, setDepartureDate, completedAt, setCompletedAt } = form;
   const filledContainerTypeIds = form.containerRows
     .map(row => row.containerTypeId)
@@ -507,7 +508,11 @@ export default function TripEditPage() {
                           prefix="₫"
                           type="money"
                           mono
+                          disabled={!canEditRevenue}
                         />
+                        {!canEditRevenue && (
+                          <div className="tc-field-hint">Chỉ Kế toán được nhập/sửa doanh thu.</div>
+                        )}
                       </div>
                       <div className="tc-field">
                         <label className="tc-field-label">Doanh thu kết hợp (₫)</label>
@@ -518,6 +523,7 @@ export default function TripEditPage() {
                           prefix="₫"
                           type="money"
                           mono
+                          disabled={!canEditRevenue}
                         />
                       </div>
                     </div>
@@ -531,6 +537,7 @@ export default function TripEditPage() {
                           prefix="₫"
                           type="money"
                           mono
+                          disabled={!canEditRevenue}
                         />
                       </div>
                     </div>
@@ -570,7 +577,7 @@ export default function TripEditPage() {
               </CardSection>
 
               <CardSection number={7} span={2} title="Dịch vụ đi kèm" subtitle="Phí nâng/hạ, hải quan, cân hàng, kiểm hóa… để lên giấy báo nợ">
-                <AncillaryFeesCard tripId={trip.id} />
+                <AncillaryFeesCard tripId={trip.id} canEditRevenue={canEditRevenue} />
               </CardSection>
 
               <CardSection number={8} span={2} title="Liên hệ & hướng dẫn" subtitle="Thông tin liên hệ và dặn dò cho lái xe (N2)">

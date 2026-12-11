@@ -114,12 +114,15 @@ router.post('/expenses', asyncHandler(async (req: Request, res: Response) => {
   const forwarder = req.forwarder!;
   const parsed = tripExpenseSchema.safeParse({ ...req.body, forwarderId: forwarder.id });
   if (!parsed.success) throwValidation(parsed.error);
+  if (parsed.data.sellAmount > 0) {
+    throw new ApiError(403, 'Giao nhận chỉ nhập chi phí (giá mua vào), không nhập giá bán ra (doanh thu)');
+  }
   const expense = await db.transaction((tx) => createTripExpense(tx, {
     tripId: parsed.data.tripId,
     forwarderId: forwarder.id,  // forwarder-created → PENDING
     expenseType: parsed.data.expenseType,
     buyAmount: String(parsed.data.buyAmount),
-    sellAmount: String(parsed.data.sellAmount ?? 0),
+    sellAmount: '0',
     settlementMethod: parsed.data.settlementMethod,
     supplierId: parsed.data.supplierId ?? null,
     invoiceNumber: parsed.data.invoiceNumber ?? null,

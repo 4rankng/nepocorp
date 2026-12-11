@@ -16,6 +16,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, PencilLine, Plus, Receipt, Send, Trash2 } from 'lucide-react';
 import {
+  allowedShipmentCostDirections,
+  canWriteShipmentCostDirection,
   FeeGroup,
   Role,
   FEE_GROUP_LABELS,
@@ -23,6 +25,7 @@ import {
   SHIPMENT_DOC_TYPE_LABELS,
   ShipmentDocType,
 } from '@tingting/shared';
+import type { ShipmentCostDirection } from '@tingting/shared';
 import type {
   BillingDocument,
   BillingDraftLine,
@@ -121,9 +124,10 @@ export default function ShipmentDetailPage() {
   const [editOpen, setEditOpen] = useState(() => searchParams.get('edit') === '1');
 
   const canWrite = canWriteShipments(user?.role);
-  // Spec §7 — kế toán sửa được dòng chi phí đã có (edit-only, không tạo/xóa).
   const canEditCosts = canEditShipmentCosts(user?.role);
-  // NEPO-63 — the debit-note button follows the billing-documents server
+  const allowedCostDirections = allowedShipmentCostDirections(user?.role);
+  const canAddCost = allowedCostDirections.length > 0;
+  const directionLocked = allowedCostDirections.length <= 1;
   // policy, NOT the lô-write policy: ketoan sees it, forwarder does not.
   const canIssueDebitNote = canCreateBillingDocuments(user?.role);
   // NEPO-63 (QA 3b) — the whole 'Giấy báo nợ theo lô' section is hidden for
@@ -183,13 +187,20 @@ export default function ShipmentDetailPage() {
   const mainNote = billingDocs.find((doc) => doc.parentDocumentId == null) ?? null;
 
   const openAddCost = () => {
-    setCostForm({ ...EMPTY_COST_FORM, incurredDate: new Date().toISOString().slice(0, 10) });
+    if (!canAddCost) return;
+    setCostForm({
+      ...EMPTY_COST_FORM,
+      // Kế toán mở sẵn ở Thu khách (doanh thu lên Báo nợ); Giao nhận chỉ được nhập Trả NCC.
+      direction: user?.role === Role.ACCOUNTANT ? 'CUSTOMER' : 'SUPPLIER',
+      incurredDate: new Date().toISOString().slice(0, 10),
+    });
     setEditingCostId(null);
     setFormError('');
     setCostFormOpen(true);
   };
 
   const openEditCost = (row: LotCostRow) => {
+    if (!canWriteShipmentCostDirection(user?.role, row.direction)) return;
     setCostForm({
       costType: row.costType,
       direction: row.direction,
@@ -219,6 +230,10 @@ export default function ShipmentDetailPage() {
 
   const submitCost = async () => {
     setFormError('');
+    if (!canWriteShipmentCostDirection(user?.role, costForm.direction)) {
+      setFormError('Giao nhận chỉ được nhập chi phí (Trả NCC), không được nhập doanh thu (Thu khách).');
+      return;
+    }
     if (!costForm.description.trim()) {
       setFormError('Diễn giải là bắt buộc.');
       return;
@@ -261,6 +276,7 @@ export default function ShipmentDetailPage() {
   };
 
   const removeCost = (row: LotCostRow) => {
+    if (!canWriteShipmentCostDirection(user?.role, row.direction)) return;
     void confirm(`Xóa "${row.description}" (${formatCurrency(row.amount)})?`, {
       confirmLabel: 'Xóa',
     }).then(async (ok) => {
@@ -461,7 +477,7 @@ export default function ShipmentDetailPage() {
           <section className="shipment-detail__card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 className="shipment-detail__card-title">Chi phí theo lô hàng</h2>
-              {canWrite && (
+              {canAddCost && (
                 <button className="btn btn--secondary btn--sm" onClick={openAddCost}>
                   <Plus size={14} style={{ marginRight: 4 }} aria-hidden="true" /> Thêm dòng
                 </button>
@@ -487,8 +503,7 @@ export default function ShipmentDetailPage() {
                         <th>Tiền (VNĐ)</th>
                         <th>VAT</th>
                         <th>Trạng thái</th>
-                        {canWrite && <th />}
-                        {!canWrite && canEditCosts && <th />}
+                        {canEditCosts && <th />}
                       </tr>
                     </thead>
                     <tbody>
@@ -540,18 +555,18 @@ export default function ShipmentDetailPage() {
                               <span className="lot-register__fx">—</span>
                             )}
                           </td>
-                          {(canWrite || canEditCosts) && (
+                          {canEditCosts && (
                             <td>
-                              <div className="lot-billing__actions">
-                                <button className="icon-btn" title="Sửa" onClick={() => openEditCost(row)}>
-                                  <PencilLine size={14} />
-                                </button>
-                                {canWrite && (
+                              {canWriteShipmentCostDirection(user?.role, row.direction) && (
+                                <div className="lot-billing__actions">
+                                  <button className="icon-btn" title="Sửa" onClick={() => openEditCost(row)}>
+                                    <PencilLine size={14} />
+                                  </button>
                                   <button className="icon-btn" title="Xóa" onClick={() => removeCost(row)}>
                                     <Trash2 size={14} />
                                   </button>
-                                )}
-                              </div>
+                                </div>
+                              )}
                             </td>
                           )}
                         </tr>
@@ -806,11 +821,19 @@ export default function ShipmentDetailPage() {
               <select
                 className="input"
                 value={costForm.direction}
-                onChange={(e) => setCostForm((f) => ({ ...f, direction: e.target.value as 'CUSTOMER' | 'SUPPLIER' }))}
+                disabled={directionLocked}
+                onChange={(e) => setCostForm((f) => ({ ...f, direction: e.target.value as ShipmentCostDirection }))}
               >
-                <option value="CUSTOMER">Thu khách</option>
-                <option value="SUPPLIER">Trả NCC</option>
+                {allowedCostDirections.includes('CUSTOMER') && (
+                  <option value="CUSTOMER">Thu khách</option>
+                )}
+                {allowedCostDirections.includes('SUPPLIER') && (
+                  <option value="SUPPLIER">Trả NCC</option>
+                )}
               </select>
+              {directionLocked && (
+                <span className="lot-register__fx">Giao nhận chỉ nhập dòng chi phí (Trả NCC).</span>
+              )}
             </label>
             <label className="lot-cost-form__field">
               <span className="lot-cost-form__label">Loại hình</span>

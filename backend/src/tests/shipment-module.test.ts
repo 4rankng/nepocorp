@@ -423,9 +423,9 @@ describe('NEPO-61 shipments Casbin matrix', () => {
     assert.ok(await enforcer.enforce(Role.FORWARDER, 'shipments', 'read'));
     assert.ok(await enforcer.enforce(Role.MANAGER, 'shipments', 'write'));
     assert.ok(await enforcer.enforce(Role.ACCOUNTANT, 'shipments', 'read'));
-    // Spec §7 "Kế toán: sửa chi phí" — ACCOUNTANT now passes the mount-level
-    // write gate; the route-level requireRoles still refuses every mutation
-    // except PUT /:id/costs/:costId (SHIPMENT_COST_EDIT_ROLES).
+    // Kế toán tạo/sửa/xóa được dòng chi phí lô (Thu khách + Trả NCC): passes
+    // the mount-level write/delete gates; route-level requireRoles still
+    // refuses the lô master and chứng từ mutations (SHIPMENT_WRITE_ROLES).
     assert.ok(await enforcer.enforce(Role.ACCOUNTANT, 'shipments', 'write'));
     assert.ok(await enforcer.enforce(Role.DISPATCHER, 'shipments', 'read'));
     assert.ok(!(await enforcer.enforce(Role.DISPATCHER, 'shipments', 'write')));

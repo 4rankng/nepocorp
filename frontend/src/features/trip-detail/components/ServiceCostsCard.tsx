@@ -5,9 +5,10 @@ import { AncillaryFeesCard } from '../../../components/trip/AncillaryFeesCard';
 interface ServiceCostsCardProps {
   tripId: number;
   readOnly: boolean;
+  canEditRevenue?: boolean;
 }
 
-export function ServiceCostsCard({ tripId, readOnly }: ServiceCostsCardProps) {
+export function ServiceCostsCard({ tripId, readOnly, canEditRevenue = true }: ServiceCostsCardProps) {
   return (
     <section className="card service-card anim d4">
       <div className="card-head">
@@ -20,7 +21,7 @@ export function ServiceCostsCard({ tripId, readOnly }: ServiceCostsCardProps) {
         </h2>
       </div>
       <div className="card-body">
-        <AncillaryFeesCard tripId={tripId} readOnly={readOnly} />
+        <AncillaryFeesCard tripId={tripId} readOnly={readOnly} canEditRevenue={canEditRevenue} />
       </div>
     </section>
   );

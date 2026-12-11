@@ -12,6 +12,8 @@ interface InputWithPrefixProps {
   style?: React.CSSProperties;
   /** Pass type="money" to enable live VND formatting (e.g. 10.000.000). Raw numeric string is stored. */
   type?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
 }
 
 function cursorPosFromDigitsRight(formatted: string, digitsFromRight: number): number {
@@ -26,7 +28,7 @@ function cursorPosFromDigitsRight(formatted: string, digitsFromRight: number): n
   return 0;
 }
 
-export function InputWithPrefix({ id, value, onChange, placeholder, prefix, mono, style, type }: InputWithPrefixProps) {
+export function InputWithPrefix({ id, value, onChange, placeholder, prefix, mono, style, type, disabled, readOnly }: InputWithPrefixProps) {
   const isMoney = type === 'money';
   const inputRef = React.useRef<HTMLInputElement>(null);
   const digitsRightRef = React.useRef<number | null>(null);
@@ -68,6 +70,8 @@ export function InputWithPrefix({ id, value, onChange, placeholder, prefix, mono
         value={displayValue}
         placeholder={placeholder}
         onChange={handleChange}
+        disabled={disabled}
+        readOnly={readOnly}
       />
       <span className="tc-prefix-label">{prefix}</span>
     </div>

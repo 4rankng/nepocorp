@@ -55,14 +55,14 @@ Chi phí chạy xe **không** nhập tay — chuyến gắn lô tự động c�
 
 ## 7. Phân quyền (4 vai trò)
 
-| Vai trò | Lô hàng | Chứng từ / Chi phí | Chuyến | Giấy báo nợ |
-|---|---|---|---|---|
-| **Ops biển** (FORWARDER) | tạo/sửa | tạo/sửa/xóa | — (chỉ xem lô) | xem |
-| **Điều xe** (DISPATCHER) | xem | — | tạo/sửa, gắn lô | — |
-| **Kế toán** (ACCOUNTANT) | xem (+ sửa chi phí qua SHIPMENT_WRITE_ROLES) | sửa chi phí | số liệu | **tạo + chốt** |
-| **Admin** (ADMIN) | toàn quyền | toàn quyền | toàn quyền | **sửa báo nợ đã phát hành (có log audit)** |
+| Vai trò | Lô hàng | Chứng từ | Chi phí / Doanh thu lô | Chuyến | Giấy báo nợ |
+|---|---|---|---|---|---|
+| **Ops biển** (FORWARDER) | tạo/sửa | tải lên/xóa | tạo/sửa/xóa dòng **Trả NCC** (chi phí); xem dòng **Thu khách** (không tạo/sửa/xóa) | — (chỉ xem lô) | ẩn |
+| **Điều xe** (DISPATCHER) | xem | xem | xem (chỉ đọc) | tạo/sửa chi phí, gắn lô (không sửa doanh thu) | — |
+| **Kế toán** (ACCOUNTANT) | xem | xem | tạo/sửa/xóa dòng **Thu khách** (doanh thu) và **Trả NCC** (không giới hạn) | số liệu đầy đủ | **tạo + chốt** |
+| **Admin** (ADMIN) | toàn quyền | toàn quyền | toàn quyền | toàn quyền | **sửa báo nợ đã phát hành (có log audit)** |
 
-- Casbin resource `shipments`: MANAGER/ACCOUNTANT/DISPATCHER `read`; MANAGER/FORWARDER `write`/`delete`; ADMIN wildcard.
+- Casbin resource `shipments`: MANAGER/FORWARDER `read`/`write`/`delete`; ACCOUNTANT `read`/`write`/`delete` (route-level `requireRoles` giữ lô master + chứng từ chỉ thuộc `SHIPMENT_WRITE_ROLES`, mở `POST/PUT/DELETE /:id/costs` cho kế toán; service chặn `FORWARDER` mọi thao tác tạo/sửa/xóa trên dòng `direction=CUSTOMER`); DISPATCHER `read`; ADMIN wildcard.
 - **PUT/DELETE `/api/finance/billing-documents/:id` giờ chỉ còn ADMIN** (trước đây MANAGER/ACCOUNTANT cũng sửa được) — thay đổi hành vi có chủ đích theo yêu cầu NEPO-61. Mọi sửa đều qua audit log tiếng Việt có sẵn.
 
 ## 8. API chính

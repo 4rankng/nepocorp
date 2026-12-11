@@ -431,9 +431,13 @@ export async function updateForwarderTripExpense(
       tripId: s.tripExpenses.tripId,
       ownerId: s.tripExpenses.forwarderId,
       tripContainerId: s.tripExpenses.tripContainerId,
+      sellAmount: s.tripExpenses.sellAmount,
     }).from(s.tripExpenses).where(eq(s.tripExpenses.id, expenseId)).limit(1);
     if (!expense) throw new ApiError(404, 'Không tìm thấy chi phí');
     if (expense.ownerId !== forwarderId) throw new ApiError(403, 'Không có quyền sửa chi phí này');
+    if (patch.sellAmount !== undefined && Number(patch.sellAmount) !== Number(expense.sellAmount)) {
+      throw new ApiError(403, 'Giao nhận không có quyền sửa giá bán ra (doanh thu)');
+    }
     const [activeLink] = await tx.select({ id: s.settlementExpenses.id })
       .from(s.settlementExpenses)
       .innerJoin(s.advanceSettlements, eq(s.advanceSettlements.id, s.settlementExpenses.settlementId))
@@ -442,7 +446,9 @@ export async function updateForwarderTripExpense(
         notInArray(s.advanceSettlements.status, ['REJECTED']),
       )).limit(1);
     if (activeLink) throw new ApiError(409, 'Chi phí đã gửi kế toán, không thể sửa');
-    return updateTripExpense(tx, expenseId, patch);
+    // Giá bán ra là doanh thu — Kế toán nhập. Giao nhận sửa chi phí không bao giờ
+    // chạm sellAmount (kể cả khi form gửi lại giá trị cũ).
+    return updateTripExpense(tx, expenseId, { ...patch, sellAmount: undefined });
   });
 }
 

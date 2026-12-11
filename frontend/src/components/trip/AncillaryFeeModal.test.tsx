@@ -60,4 +60,12 @@ describe('AncillaryFeeModal', () => {
     render(<AncillaryFeeModal {...baseProps} />);
     expect(screen.getByPlaceholderText('dd/mm/yyyy')).toBeTruthy();
   });
+
+  it('locks Báo khách read-only when canEditRevenue is false even with hasMarkup true', () => {
+    render(<AncillaryFeeModal {...baseProps} hasMarkup={true} canEditRevenue={false} />);
+    const sellInput = screen.getByLabelText(/Báo khách/) as HTMLInputElement;
+    expect(sellInput.disabled).toBe(true);
+    expect(sellInput.value).toBe('500.000');
+    expect(screen.getByText('Chỉ Kế toán nhập/sửa')).toBeTruthy();
+  });
 });

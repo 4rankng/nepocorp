@@ -44,8 +44,9 @@ describe('dispatcher role gates', () => {
     assert.equal(await enforcer.enforce('FORWARDER', 'financial', 'write'), false);
 
     // Kế toán: tạo Báo nợ (financial write); shipments write passes the mount
-    // gate since spec §7 "sửa chi phí", but route-level requireRoles narrows it
-    // to PUT /:id/costs/:costId only — kế toán không sửa được lô hàng.
+    // gate for the cost lines (POST/PUT/DELETE /:id/costs) — route-level
+    // requireRoles keeps the lô master + chứng từ WRITE-only, kế toán không
+    // sửa được lô hàng.
     assert.equal(await enforcer.enforce('ACCOUNTANT', 'financial', 'write'), true);
     assert.equal(await enforcer.enforce('ACCOUNTANT', 'shipments', 'write'), true);
     assert.ok(!SHIPMENT_WRITE_ROLES.includes(Role.ACCOUNTANT), 'lô hàng vẫn chỉ WRITE-only roles');

@@ -16,6 +16,7 @@ import {
   deriveShipmentCodeShortName,
   shipmentCodePrefix,
   shipmentCodeSeqRe,
+  canWriteShipmentCostDirection,
   FeeGroup,
   LotFeeStatus,
   Role,
@@ -28,6 +29,7 @@ import {
 import type {
   CreateShipmentInput,
   UpdateShipmentInput,
+  ShipmentCostDirection,
   ShipmentCostInput,
   ShipmentCostUpdateInput,
   RegisterShipmentDocumentInput,
@@ -553,13 +555,35 @@ export function deriveCostAmountVnd(input: {
   return String(input.amount ?? 0);
 }
 
-export async function addShipmentCost(shipmentId: number, input: ShipmentCostInput, userId: number | null): Promise<ShipmentCost> {
+function assertShipmentCostDirectionPermission(
+  actorRole: Role | undefined,
+  direction: ShipmentCostDirection,
+  action: 'create' | 'edit' | 'delete' | 'change',
+): void {
+  if (!actorRole || canWriteShipmentCostDirection(actorRole, direction)) return;
+  const messages: Record<typeof action, string> = {
+    create: 'Giao nhận chỉ được nhập chi phí (Trả NCC), không được nhập doanh thu (Thu khách)',
+    edit: 'Giao nhận không có quyền sửa dòng Thu khách (doanh thu)',
+    delete: 'Giao nhận không có quyền xóa dòng Thu khách (doanh thu)',
+    change: 'Giao nhận không có quyền chuyển dòng chi phí sang Thu khách (doanh thu)',
+  };
+  throw new ApiError(403, messages[action]);
+}
+
+export async function addShipmentCost(
+  shipmentId: number,
+  input: ShipmentCostInput,
+  userId: number | null,
+  actorRole?: Role,
+): Promise<ShipmentCost> {
+  const direction: ShipmentCostDirection = input.direction ?? 'SUPPLIER';
+  assertShipmentCostDirectionPermission(actorRole, direction, 'create');
   await assertShipmentExists(shipmentId);
   if (input.supplierId != null) await assertSupplierUsable(input.supplierId);
   const [row] = await db.insert(s.shipmentCosts).values({
     shipmentId,
     costType: input.costType,
-    direction: input.direction ?? 'SUPPLIER',
+    direction,
     serviceMode: input.serviceMode ?? 'SERVICE',
     description: input.description,
     supplierId: input.supplierId ?? null,
@@ -576,11 +600,20 @@ export async function addShipmentCost(shipmentId: number, input: ShipmentCostInp
   return toShipmentCost(row);
 }
 
-export async function updateShipmentCost(shipmentId: number, costId: number, input: ShipmentCostUpdateInput): Promise<ShipmentCost> {
+export async function updateShipmentCost(
+  shipmentId: number,
+  costId: number,
+  input: ShipmentCostUpdateInput,
+  actorRole?: Role,
+): Promise<ShipmentCost> {
   const [current] = await db.select().from(s.shipmentCosts)
     .where(and(eq(s.shipmentCosts.id, costId), eq(s.shipmentCosts.shipmentId, shipmentId)))
     .limit(1);
   if (!current) throw new ApiError(404, 'Không tìm thấy chi phí');
+  const currentDirection = current.direction as ShipmentCostDirection;
+  assertShipmentCostDirectionPermission(actorRole, currentDirection, 'edit');
+  const nextDirection = (input.direction ?? currentDirection) as ShipmentCostDirection;
+  assertShipmentCostDirectionPermission(actorRole, nextDirection, 'change');
   await assertCostNotOnDebitNote(costId);
   if (input.supplierId !== undefined && input.supplierId !== null) {
     await assertSupplierUsable(input.supplierId);
@@ -611,12 +644,21 @@ export async function updateShipmentCost(shipmentId: number, costId: number, inp
 }
 
 /** Deletes one fee line; returns its description so the audit log names the line. */
-export async function deleteShipmentCost(shipmentId: number, costId: number): Promise<{ description: string }> {
-  const [row] = await db.select({ id: s.shipmentCosts.id, description: s.shipmentCosts.description })
+export async function deleteShipmentCost(
+  shipmentId: number,
+  costId: number,
+  actorRole?: Role,
+): Promise<{ description: string }> {
+  const [row] = await db.select({
+    id: s.shipmentCosts.id,
+    description: s.shipmentCosts.description,
+    direction: s.shipmentCosts.direction,
+  })
     .from(s.shipmentCosts)
     .where(and(eq(s.shipmentCosts.id, costId), eq(s.shipmentCosts.shipmentId, shipmentId)))
     .limit(1);
   if (!row) throw new ApiError(404, 'Không tìm thấy chi phí');
+  assertShipmentCostDirectionPermission(actorRole, row.direction as ShipmentCostDirection, 'delete');
   await assertCostNotOnDebitNote(costId);
   await db.delete(s.shipmentCosts).where(eq(s.shipmentCosts.id, costId));
   return { description: row.description };

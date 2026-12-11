@@ -35,6 +35,7 @@ export interface TripQuickEditState {
 
 export interface TripQuickEditOptions {
   enabled: boolean;
+  canEditRevenue?: boolean;
   /**
    * Live quick-edit state. The page refreshes this object in place on every
    * render instead of handing the cells a new one: flexRender renders a column's
@@ -506,7 +507,7 @@ export function buildTripColumns(
         const basis = getTripRevenueBasis(trip);
         const revenue = getTripDisplayRevenue(trip);
         if (quickEdit?.enabled) {
-          const editable = isQuickEditable(trip);
+          const editable = isQuickEditable(trip) && (quickEdit.canEditRevenue ?? true);
           const draft = quickEdit.state.drafts[trip.id];
           return (
             <div className="quick-edit-cell">

@@ -6,7 +6,7 @@ import { MousePointerClick, Save, X } from 'lucide-react';
 import { tripClient } from '../api/tripClient';
 import { qk } from '../api/keys';
 import { formatCurrency } from '../lib/format';
-import { parseThreshold, Role, TripStatus, type TripDetail } from '@tingting/shared';
+import { canEditTripRevenue, parseThreshold, Role, TripStatus, type TripDetail } from '@tingting/shared';
 import { useFuelConfig } from '../hooks/useQueries';
 import { useAuth } from '../hooks/useAuth';
 import { useMonth } from '../hooks/useMonth';
@@ -31,7 +31,7 @@ export default function TripListPage() {
   const { month, year, setMonthYear } = useMonth();
   const { data: fuelConfig } = useFuelConfig();
   const canCopyPlan = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
-
+  const canEditRevenue = canEditTripRevenue(user?.role);
   const warnThreshold = useMemo(
     () => (fuelConfig
       ? parseThreshold(fuelConfig.warningThreshold, DEFAULT_WARN_THRESHOLD)
@@ -230,6 +230,7 @@ export default function TripListPage() {
   }, [table.rows]);
 
   const handleDraftChange = useCallback((tripId: number, field: keyof TripQuickEditDraft, value: string) => {
+    if (field === 'revenue' && !canEditRevenue) return;
     const trip = table.rows.find((item) => item.id === tripId);
     if (!trip || !isEditableInQuickMode(trip)) return;
     setQuickDrafts((prev) => ({
@@ -246,7 +247,7 @@ export default function TripListPage() {
       delete next[tripId];
       return next;
     });
-  }, [table.rows]);
+  }, [canEditRevenue, table.rows]);
 
   const selectedDirtyTrips = useMemo(
     () => table.rows.filter((trip) => selectedIds.has(trip.id) && isEditableInQuickMode(trip) && draftChanged(trip, quickDrafts[trip.id])),
@@ -279,7 +280,7 @@ export default function TripListPage() {
         updates: savableTrips.map((trip) => ({
           tripId: trip.id,
           mode: trip.status === TripStatus.CREATED ? 'pre-departure' : 'actuals',
-          figures: figuresPayloadFromDraft(trip, quickDrafts[trip.id] ?? quickDraftFromTrip(trip)),
+          figures: figuresPayloadFromDraft(trip, quickDrafts[trip.id] ?? quickDraftFromTrip(trip), { canEditRevenue }),
         })),
       });
       const responseErrors: Record<number, string> = {};
@@ -307,7 +308,7 @@ export default function TripListPage() {
     } finally {
       setSavingQuickEdit(false);
     }
-  }, [quickDrafts, savingQuickEdit, selectedDirtyTrips, refetchTrips]);
+  }, [canEditRevenue, quickDrafts, savingQuickEdit, selectedDirtyTrips, refetchTrips]);
 
   const handleCopyPlan = useCallback(async (tripId: number) => {
     if (copyingPlanId) return;
@@ -388,6 +389,7 @@ export default function TripListPage() {
 
   const columns = useMemo(() => buildTripColumns(warnThreshold, {
     enabled: quickEdit,
+    canEditRevenue,
     state: quickEditState,
     onToggleSelect: handleToggleSelect,
     onDraftChange: handleDraftChange,
@@ -395,7 +397,7 @@ export default function TripListPage() {
     copyingPlanId,
     onCopyPlan: canCopyPlan ? handleCopyPlan : undefined,
     detailState,
-  }), [canCopyPlan, copyingPlanId, detailState, handleCopyPlan, handleDraftChange, handleToggleSelect, quickEdit, quickEditState, warnThreshold]);
+  }), [canCopyPlan, canEditRevenue, copyingPlanId, detailState, handleCopyPlan, handleDraftChange, handleToggleSelect, quickEdit, quickEditState, warnThreshold]);
   const tableInstance = useReactTable({
     data: table.rows,
     columns,
@@ -581,6 +583,7 @@ export default function TripListPage() {
                   draft={quickDrafts[trip.id] ?? quickDraftFromTrip(trip)}
                   selected={selectedIds.has(trip.id)}
                   editable={isEditableInQuickMode(trip)}
+                  canEditRevenue={canEditRevenue}
                   error={quickErrors[trip.id]}
                   style={tripRowStyle(trip) as CSSProperties}
                   onToggleSelect={handleToggleSelect}
