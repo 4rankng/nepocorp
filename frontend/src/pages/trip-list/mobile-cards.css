@@ -130,6 +130,21 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Thẻ một cột trên điện thoại (≤640px): nhãn dài thì xuống dòng, không cắt.
+   Grid item mặc định min-width:auto nên một nhãn giữ một dòng kéo track theo
+   đúng độ rộng chữ — "Tổng tiền đi đường lái xe nhận" (218px) + "Doanh thu
+   (chưa VAT)" (153px) rộng hơn thẻ 390px/360px: cột phải tràn khỏi thẻ và bị
+   cắt ở mép phải, không thấy "…" vì hộp nhãn vẫn rộng bằng chữ. Cho nhãn
+   wrap thì hai cột chia đều bề rộng thẻ. */
+@media (max-width: 640px) {
+  .trip-list-page .trip-mcard__meta .lab {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
 .trip-list-page .trip-mcard__meta .val {
   font-family: var(--font-mono);
   font-size: var(--fs-sm); font-weight: 600; color: var(--ink);
